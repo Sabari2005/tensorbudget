@@ -70,6 +70,7 @@ The generic decoder estimate is intentionally marked uncertain. For local GGUF m
 | `estimate --workload FILE` | Produce an analytical plan |
 | `plan --workload FILE --out PLAN` | Save a resource-bounded execution proposal |
 | `probe --plan PLAN --out VERIFIED` | Test supported candidates in bounded subprocesses |
+| `run-adaptive --plan VERIFIED --checkpoint FILE` | Checkpoint-aware fallback to smaller permitted microbatches |
 | `run --plan VERIFIED --artifact MODEL` | Run a successfully probed workload |
 | `fit --model FILE --prompt-tokens N --host-gib G` | Estimate local GGUF CPU inference fit |
 | `probe-gguf --plan PLAN --llama-bench PATH --out RESULT` | Measure a combined CPU decoder benchmark |
@@ -106,7 +107,7 @@ The CPU planner uses file storage, model attention metadata, F16 KV cache estima
 
 ## Calibration and training recovery
 
-Use [empirical calibration](docs/calibration.md) to learn memory predictions from completed, verified runs. Use [transactional checkpoints](docs/checkpoints.md) to resume training from a committed SGD, momentum SGD or AdamW update with a different physical microbatch or resource budget. Discover built-in backend capabilities using `tensorbudget backends`. The [GGUF guide](docs/gguf.md) also describes single-GPU analytical offload planning.
+Use [empirical calibration](docs/calibration.md) to learn memory predictions from completed, verified runs. Use [transactional checkpoints](docs/checkpoints.md) to resume training from a committed SGD, momentum SGD or AdamW update with a different physical microbatch or resource budget. Use [adaptive training recovery](docs/adaptive.md) to retry smaller allowed microbatches after a memory-related failure. Discover built-in backend capabilities using `tensorbudget backends`. The [GGUF guide](docs/gguf.md) also describes single-GPU analytical offload planning.
 
 ## Extend to your own model
 

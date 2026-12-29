@@ -10,6 +10,7 @@ from .common import BudgetError, integer, number, read_document, write_document
 from .calibration import build_calibration, evidence_record
 from .backends import describe_backends
 from .adapters import adapter_plan, adapter_probe, adapter_run
+from .adaptive import adaptive_run
 from .checkpoint import checkpoint_info
 from .execution import probe, run
 from .hardware import DeviceProfile
@@ -61,6 +62,15 @@ def parser():
     execute.add_argument("--checkpoint")
     execute.add_argument("--checkpoint-every",type=int,default=10)
     execute.add_argument("--resume")
+    adaptive=commands.add_parser("run-adaptive")
+    adaptive.add_argument("--plan",required=True)
+    adaptive.add_argument("--checkpoint",required=True)
+    adaptive.add_argument("--artifact")
+    adaptive.add_argument("--resume")
+    adaptive.add_argument("--checkpoint-every",type=int,default=1)
+    adaptive.add_argument("--max-attempts",type=int,default=4)
+    adaptive.add_argument("--max-seconds",type=float)
+    adaptive.add_argument("--out",required=True)
     fit=commands.add_parser("fit")
     fit.add_argument("--model",required=True)
     fit.add_argument("--prompt-tokens",type=int,required=True)
@@ -151,6 +161,16 @@ def main(argv=None):
             result=probe(read_document(args.plan),count,seconds,resume=args.resume)
             _emit(result,args.out)
             return 0 if result["status"]=="PROBE_PASSED" else 3
+        if args.command=="run-adaptive":
+            if any(Path(args.out).resolve()==Path(value).resolve() for value in (args.plan,args.checkpoint,args.artifact,args.resume) if value):
+                raise BudgetError("adaptive report must not overwrite the plan, checkpoint or artifact")
+            plan=read_document(args.plan)
+            output=Path(args.out).resolve()
+            if any(key in plan["workload"][section] and output==Path(plan["workload"][section][key]).resolve() for section,key in (("model","weights"),("dataset","path"))):
+                raise BudgetError("adaptive report must not overwrite workload inputs")
+            result=adaptive_run(plan,checkpoint=args.checkpoint,artifact=args.artifact,resume=args.resume,checkpoint_every=args.checkpoint_every,max_attempts=args.max_attempts,max_seconds=args.max_seconds)
+            _emit(result,args.out)
+            return 0 if result["status"]=="RUN_COMPLETED" else 3
         if args.command=="run":
             result=run(read_document(args.plan),args.artifact,checkpoint=args.checkpoint,checkpoint_every=args.checkpoint_every,resume=args.resume)
             _emit(result,args.out)
