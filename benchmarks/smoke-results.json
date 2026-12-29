@@ -1,0 +1,148 @@
+{
+  "scope": "synthetic NumPy MLP CPU smoke benchmark; not a GPU or LLM performance benchmark",
+  "python": "3.12.16",
+  "platform": "Linux",
+  "architecture": "x86_64",
+  "results": [
+    {
+      "micro_batch": 1,
+      "repeat": 0,
+      "estimated_peak_bytes": 84159952,
+      "peak_rss_bytes": 27742208,
+      "elapsed_seconds": 0.15229663999980403,
+      "initial_loss": 1.4774233102798462,
+      "final_loss": 0.4864694386960764,
+      "accuracy": 0.84375,
+      "updates": 120,
+      "training_samples_processed": 3840,
+      "numpy_version": "2.3.5"
+    },
+    {
+      "micro_batch": 1,
+      "repeat": 1,
+      "estimated_peak_bytes": 84159952,
+      "peak_rss_bytes": 27729920,
+      "elapsed_seconds": 0.15264330699938,
+      "initial_loss": 1.4774233102798462,
+      "final_loss": 0.4864694386960764,
+      "accuracy": 0.84375,
+      "updates": 120,
+      "training_samples_processed": 3840,
+      "numpy_version": "2.3.5"
+    },
+    {
+      "micro_batch": 1,
+      "repeat": 2,
+      "estimated_peak_bytes": 84159952,
+      "peak_rss_bytes": 27746304,
+      "elapsed_seconds": 0.14753409600052692,
+      "initial_loss": 1.4774233102798462,
+      "final_loss": 0.4864694386960764,
+      "accuracy": 0.84375,
+      "updates": 120,
+      "training_samples_processed": 3840,
+      "numpy_version": "2.3.5"
+    },
+    {
+      "micro_batch": 8,
+      "repeat": 0,
+      "estimated_peak_bytes": 84159952,
+      "peak_rss_bytes": 27758592,
+      "elapsed_seconds": 0.032579953000094974,
+      "initial_loss": 1.4774233102798462,
+      "final_loss": 0.4864694317802787,
+      "accuracy": 0.84375,
+      "updates": 120,
+      "training_samples_processed": 3840,
+      "numpy_version": "2.3.5"
+    },
+    {
+      "micro_batch": 8,
+      "repeat": 1,
+      "estimated_peak_bytes": 84159952,
+      "peak_rss_bytes": 27750400,
+      "elapsed_seconds": 0.03844555800060334,
+      "initial_loss": 1.4774233102798462,
+      "final_loss": 0.4864694317802787,
+      "accuracy": 0.84375,
+      "updates": 120,
+      "training_samples_processed": 3840,
+      "numpy_version": "2.3.5"
+    },
+    {
+      "micro_batch": 8,
+      "repeat": 2,
+      "estimated_peak_bytes": 84159952,
+      "peak_rss_bytes": 27774976,
+      "elapsed_seconds": 0.03540165100002923,
+      "initial_loss": 1.4774233102798462,
+      "final_loss": 0.4864694317802787,
+      "accuracy": 0.84375,
+      "updates": 120,
+      "training_samples_processed": 3840,
+      "numpy_version": "2.3.5"
+    },
+    {
+      "micro_batch": 32,
+      "repeat": 0,
+      "estimated_peak_bytes": 84159952,
+      "peak_rss_bytes": 27742208,
+      "elapsed_seconds": 0.02129168400006165,
+      "initial_loss": 1.4774233102798462,
+      "final_loss": 0.48646942898631096,
+      "accuracy": 0.84375,
+      "updates": 120,
+      "training_samples_processed": 3840,
+      "numpy_version": "2.3.5"
+    },
+    {
+      "micro_batch": 32,
+      "repeat": 1,
+      "estimated_peak_bytes": 84159952,
+      "peak_rss_bytes": 27754496,
+      "elapsed_seconds": 0.021418354000161344,
+      "initial_loss": 1.4774233102798462,
+      "final_loss": 0.48646942898631096,
+      "accuracy": 0.84375,
+      "updates": 120,
+      "training_samples_processed": 3840,
+      "numpy_version": "2.3.5"
+    },
+    {
+      "micro_batch": 32,
+      "repeat": 2,
+      "estimated_peak_bytes": 84159952,
+      "peak_rss_bytes": 27774976,
+      "elapsed_seconds": 0.024751938000008522,
+      "initial_loss": 1.4774233102798462,
+      "final_loss": 0.48646942898631096,
+      "accuracy": 0.84375,
+      "updates": 120,
+      "training_samples_processed": 3840,
+      "numpy_version": "2.3.5"
+    }
+  ],
+  "summary": [
+    {
+      "micro_batch": 1,
+      "median_elapsed_seconds": 0.15229663999980403,
+      "median_peak_rss_bytes": 27742208,
+      "median_accuracy": 0.84375,
+      "median_final_loss": 0.4864694386960764
+    },
+    {
+      "micro_batch": 8,
+      "median_elapsed_seconds": 0.03540165100002923,
+      "median_peak_rss_bytes": 27758592,
+      "median_accuracy": 0.84375,
+      "median_final_loss": 0.4864694317802787
+    },
+    {
+      "micro_batch": 32,
+      "median_elapsed_seconds": 0.021418354000161344,
+      "median_peak_rss_bytes": 27754496,
+      "median_accuracy": 0.84375,
+      "median_final_loss": 0.48646942898631096
+    }
+  ]
+}

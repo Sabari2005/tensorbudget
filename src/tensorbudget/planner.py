@@ -1,0 +1,82 @@
+from dataclasses import dataclass
+
+from .common import BudgetError, GIB, digest
+from .estimate import estimate
+from .schema import Workload
+
+
+def seal(plan):
+    unsigned = {k:v for k,v in plan.items() if k!="digest"}
+    return {**unsigned,"digest":digest(unsigned)}
+
+
+def validate_plan(plan):
+    if not isinstance(plan,dict) or plan.get("schema_version")!=1:
+        raise BudgetError("unsupported plan schema")
+    if plan.get("digest")!=seal(plan)["digest"]:
+        raise BudgetError("plan digest does not match its content")
+    Workload.parse(plan["workload"])
+    if not isinstance(plan.get("candidates"),list):
+        raise BudgetError("missing candidate list")
+    return plan
+
+
+@dataclass
+class Plan:
+    data: dict
+
+    def explain(self):
+        rows = [f"Status: {self.data['status']}",f"Candidates: {len(self.data['candidates'])}"]
+        for c in self.data["candidates"]:
+            rows.append(f"{c['id']}  {c['status']}  {c['estimate']['peak_bytes']/GIB:.3f} GiB  {c['reason']}")
+        return "\n".join(rows)
+
+
+class Planner:
+    def __init__(self, profile):
+        self.profile = profile
+
+    def plan(self, workload):
+        w=workload.data
+        model,task=w["model"],w["task"]
+        effective = self.profile.effective_available_bytes
+        limit = workload.host_budget_bytes
+        if effective is not None:
+            limit = min(limit,effective)
+        headroom=int(w["budget"]["headroom_gib"]*GIB)
+        candidates=[]
+        if len(w["permitted"]["dtypes"])*len(w["permitted"]["micro_batches"])>128:
+            raise BudgetError("candidate space exceeds 128 configurations")
+        for dtype in w["permitted"]["dtypes"]:
+            for micro in w["permitted"]["micro_batches"]:
+                active = task["effective_batch"] if model["kind"]=="numpy_mlp" else task["batch"]
+                if micro>active or active%micro:
+                    continue
+                e=estimate(workload,dtype,micro)
+                reason="analytical estimate within budget; probe required"
+                status="ESTIMATED"
+                if e["peak_bytes"]+headroom>limit:
+                    status="INFEASIBLE"
+                    reason="estimated peak plus headroom exceeds available budget"
+                elif effective is None:
+                    status="UNCERTAIN"
+                    reason="effective available memory is unknown"
+                elif model["kind"]=="dense_decoder":
+                    status="UNCERTAIN"
+                    reason="architecture estimate only; no decoder executor in this release"
+                elif model["kind"]=="numpy_mlp" and task["mode"]=="train" and micro!=active:
+                    reason="gradient accumulation preserves effective batch; floating point order may differ"
+                candidates.append({"id":f"{dtype}-mb{micro}","dtype":dtype,"micro_batch":micro,"accumulation_steps":active//micro,"estimate":e,"status":status,"reason":reason})
+        for c in candidates:
+            rivals = [r for r in candidates if r["dtype"] == c["dtype"] and r["status"] == c["status"]]
+            c["pareto_efficient"] = not any(
+                r["estimate"]["peak_bytes"] <= c["estimate"]["peak_bytes"] and
+                r["accumulation_steps"] <= c["accumulation_steps"] and
+                (r["estimate"]["peak_bytes"] < c["estimate"]["peak_bytes"] or r["accumulation_steps"] < c["accumulation_steps"])
+                for r in rivals
+            )
+        order={"ESTIMATED":0,"UNCERTAIN":1,"INFEASIBLE":2}
+        candidates.sort(key=lambda c:(order[c["status"]],w["permitted"]["dtypes"].index(c["dtype"]),-c["micro_batch"],c["estimate"]["peak_bytes"]))
+        selected=next((c["id"] for c in candidates if c["status"]=="ESTIMATED"),None)
+        status="ESTIMATED" if selected else ("UNCERTAIN" if any(c["status"]=="UNCERTAIN" for c in candidates) else "INFEASIBLE")
+        return Plan(seal({"schema_version":1,"workload":w,"profile":self.profile.to_dict(),"hardware_fingerprint":self.profile.fingerprint(),"effective_budget_bytes":limit,"headroom_bytes":headroom,"status":status,"selected":selected,"candidates":candidates,"observations":[]}))

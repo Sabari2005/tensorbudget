@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tensorbudget"
+version = "0.1.0"
+description = "Evidence-backed resource planning for machine learning workloads"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{name = "Sabari Vadivelan S"}]
+keywords = ["machine-learning", "hardware", "memory", "inference", "training", "mlops"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence"
+]
+dependencies = []
+
+[project.optional-dependencies]
+cpu = ["numpy>=1.24", "psutil>=5.9"]
+yaml = ["PyYAML>=6"]
+dev = ["numpy>=1.24", "PyYAML>=6", "psutil>=5.9"]
+
+[project.scripts]
+tensorbudget = "tensorbudget.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

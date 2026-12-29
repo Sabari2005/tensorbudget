@@ -1,0 +1,177 @@
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from .common import BudgetError, integer, number, read_document, write_document
+from .hardware import DeviceProfile
+from .planner import Planner, seal, validate_plan
+from .schema import Workload
+
+
+def _file_digest(path):
+    h=hashlib.sha256()
+    with open(path,"rb") as stream:
+        for chunk in iter(lambda:stream.read(1<<20),b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _input_fingerprints(work):
+    files={}
+    for section,key in (("dataset","path"),("model","weights")):
+        if key in work[section]:
+            files[f"{section}.{key}"]=_file_digest(work[section][key])
+    return files
+
+
+def _rss(pid):
+    try:
+        for line in Path(f"/proc/{pid}/status").read_text().splitlines():
+            if line.startswith("VmRSS:"):
+                return int(line.split()[1])*1024
+    except (OSError,ValueError):
+        pass
+    try:
+        import psutil
+        return int(psutil.Process(pid).memory_info().rss)
+    except Exception:
+        return None
+
+
+def _run_worker(work, candidate, probe, timeout, limit, artifact=None):
+    with tempfile.TemporaryDirectory(prefix="tensorbudget-") as directory:
+        root=Path(directory)
+        request=root/"request.json"
+        output=root/"result.json"
+        write_document(request,{"workload":work,"candidate":candidate,"probe":probe})
+        env={**os.environ, "OMP_NUM_THREADS":"1","OPENBLAS_NUM_THREADS":"1","MKL_NUM_THREADS":"1","NUMEXPR_NUM_THREADS":"1"}
+        started=time.monotonic()
+        observed=0
+        decision=None
+        with (root/"worker.log").open("wb") as log:
+            proc=subprocess.Popen([sys.executable,"-m","tensorbudget.worker",str(request),str(output)],env=env,stdout=log,stderr=log)
+            try:
+                while proc.poll() is None:
+                    rss=_rss(proc.pid)
+                    if rss is not None:
+                        observed=max(observed,rss)
+                    if observed>limit:
+                        decision="BUDGET_EXCEEDED"
+                        break
+                    if time.monotonic()-started>timeout:
+                        decision="TIMEOUT"
+                        break
+                    time.sleep(0.02)
+                if decision:
+                    proc.kill()
+                proc.wait(timeout=5)
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait()
+        if decision:
+            return {"status":decision,"peak_rss_bytes":observed,"elapsed_seconds":time.monotonic()-started}
+        if not output.exists():
+            return {"status":"WORKER_FAILED","returncode":proc.returncode,"peak_rss_bytes":observed}
+        result=read_document(output)
+        reported=result.get("peak_rss_bytes")
+        if reported is not None or observed:
+            result["peak_rss_bytes"]=max(reported or 0,observed)
+        if result["status"]=="PASSED":
+            if result.get("peak_rss_bytes") is None:
+                result["status"]="UNVERIFIED"
+                result["reason"]="peak process memory unavailable"
+            elif result["peak_rss_bytes"]>limit:
+                result["status"]="BUDGET_EXCEEDED"
+                result["reason"]="measured peak exceeded budget"
+            elif proc.returncode!=0:
+                result["status"]="WORKER_FAILED"
+        if result.get("artifact") and result["status"]=="PASSED":
+            if artifact is not None:
+                destination=Path(artifact)
+                if destination.suffix!=".npz":
+                    raise BudgetError("artifact destination must end in .npz")
+                destination.parent.mkdir(parents=True,exist_ok=True)
+                source=root/"weights.npz"
+                handle, staging = tempfile.mkstemp(prefix=".tensorbudget-weights-",dir=destination.parent)
+                try:
+                    with os.fdopen(handle,"wb") as stream, source.open("rb") as original:
+                        shutil.copyfileobj(original,stream)
+                        stream.flush()
+                        os.fsync(stream.fileno())
+                    os.link(staging,destination)
+                finally:
+                    os.unlink(staging)
+                result["artifact"]=str(destination)
+                result["artifact_sha256"]=_file_digest(destination)
+            else:
+                result["artifact"]=None
+        else:
+            result["artifact"]=None
+        return result
+
+
+def _fresh(plan):
+    validate_plan(plan)
+    profile=DeviceProfile.detect()
+    if plan["hardware_fingerprint"]!=profile.fingerprint():
+        raise BudgetError("hardware profile changed; generate a new plan")
+    return Planner(profile).plan(Workload.parse(plan["workload"])).data
+
+
+def probe(plan, max_candidates=3, max_seconds=None):
+    max_candidates=integer(max_candidates,"max_candidates",1,128)
+    if max_seconds is not None:
+        max_seconds=number(max_seconds,"max_seconds",0.1,3600)
+    fresh=_fresh(plan)
+    if fresh["workload"]["model"]["kind"]!="numpy_mlp":
+        raise BudgetError("decoder workloads are estimate-only")
+    budget=fresh["workload"]["budget"]["probe_seconds"]
+    if max_seconds is not None:
+        budget=min(budget,max_seconds)
+    deadline=time.monotonic()+budget
+    fingerprints=_input_fingerprints(fresh["workload"])
+    observations=[]
+    selected=None
+    for candidate in [c for c in fresh["candidates"] if c["status"]=="ESTIMATED"][:max_candidates]:
+        remaining=deadline-time.monotonic()
+        if remaining<=0:
+            break
+        limit=fresh["effective_budget_bytes"]-fresh["headroom_bytes"]
+        result=_run_worker(fresh["workload"],candidate,True,remaining,limit)
+        observations.append({"candidate_id":candidate["id"],**result})
+        if result["status"]=="PASSED":
+            selected=candidate["id"]
+            break
+        if result["status"]=="ERROR":
+            break
+    if _input_fingerprints(fresh["workload"])!=fingerprints:
+        raise BudgetError("input artifacts changed during probe")
+    return seal({**fresh,"status":"PROBE_PASSED" if selected else "PROBE_FAILED","selected":selected,"observations":observations,"input_fingerprints":fingerprints})
+
+
+def run(plan, artifact=None):
+    fresh=_fresh(plan)
+    if plan["status"]!="PROBE_PASSED":
+        raise BudgetError("execution requires a probe-passed plan")
+    selected=plan["selected"]
+    if not any(o.get("candidate_id")==selected and o.get("status")=="PASSED" for o in plan["observations"]):
+        raise BudgetError("selected configuration lacks passing observation")
+    candidate=next((c for c in fresh["candidates"] if c["id"]==selected and c["status"]=="ESTIMATED"),None)
+    if candidate is None:
+        raise BudgetError("selected candidate no longer fits; replan")
+    fingerprints=_input_fingerprints(plan["workload"])
+    if plan.get("input_fingerprints")!=fingerprints:
+        raise BudgetError("input artifacts changed; replan and probe")
+    if artifact and Path(artifact).exists():
+        raise BudgetError("artifact already exists; choose a new output")
+    limit=fresh["effective_budget_bytes"]-fresh["headroom_bytes"]
+    result=_run_worker(plan["workload"],candidate,False,plan["workload"]["budget"]["run_seconds"],limit,artifact)
+    if _input_fingerprints(plan["workload"])!=fingerprints:
+        raise BudgetError("input artifacts changed during execution")
+    return {"schema_version":1,"status":"RUN_COMPLETED" if result["status"]=="PASSED" else "RUN_FAILED","plan_digest":plan["digest"],"candidate_id":selected,"result":result}

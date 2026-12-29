@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "model": {"kind": "dense_decoder", "layers": 22, "hidden_size": 2048, "intermediate_size": 5632, "attention_heads": 32, "kv_heads": 4, "vocab_size": 32000, "tied_embeddings": true},
+  "task": {"mode": "inference", "context_length": 2048, "batch": 1, "dtype": "fp16", "cache_dtype": "fp16"},
+  "permitted": {"dtypes": ["fp16", "int4"], "micro_batches": [1]},
+  "budget": {"host_gib": 4, "headroom_gib": 0.25, "probe_seconds": 20, "run_seconds": 120}
+}

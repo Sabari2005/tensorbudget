@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+title: TensorBudget
+message: Please cite the version of TensorBudget used in your work.
+type: software
+authors:
+  - family-names: Vadivelan
+    given-names: Sabari
+version: 0.1.0
+license: Apache-2.0

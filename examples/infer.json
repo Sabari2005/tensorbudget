@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "model": {"kind": "numpy_mlp", "input_dim": 24, "hidden_dim": 48, "classes": 4},
+  "task": {"mode": "inference", "effective_batch": 32, "seed": 42},
+  "dataset": {"samples": 512, "validation_samples": 256},
+  "permitted": {"dtypes": ["fp32"], "micro_batches": [4, 8, 16, 32]},
+  "budget": {"host_gib": 0.5, "headroom_gib": 0.0625, "probe_seconds": 20, "run_seconds": 120}
+}
