@@ -98,6 +98,7 @@ def execute(request,root):
 
 
 def _execute_numpy(request,root):
+    from .optimizer import config, numpy_step
     try:
         import numpy as np
     except ImportError as exc:
@@ -113,12 +114,14 @@ def _execute_numpy(request,root):
     x,y,vx,vy=_dataset(np,work,dtype)
     rng=np.random.default_rng(task["seed"]+2)
     restored=restore_checkpoint(np,request,rng)
+    settings=config(task)
     if restored is None:
+        state={}
         weights=_weights(np,model,task,dtype)
         steps=0
         initial=_evaluate(np,vx,vy,weights,min(256,len(vx)))
     else:
-        weights,steps,initial=restored
+        weights,steps,initial,state=restored
     resumed_from=steps
     samples=steps*task["effective_batch"]
     if task["mode"]=="train":
@@ -138,13 +141,12 @@ def _execute_numpy(request,root):
                 grads[1]+=dz.sum(axis=0)
                 grads[2]+=hidden.T@prob
                 grads[3]+=prob.sum(axis=0)
-            for weight,grad in zip(weights,grads):
-                weight-=task["learning_rate"]*grad
+            numpy_step(np,weights,grads,state,settings,task["learning_rate"],steps+1)
             if not all(np.isfinite(w).all() for w in weights):
                 raise BudgetError("non-finite model parameters")
             steps+=1
             samples+=len(idx)
-            maybe_checkpoint(np,request,weights,rng,steps,initial)
+            maybe_checkpoint(np,request,weights,rng,steps,initial,state)
     final=_evaluate(np,vx,vy,weights,min(micro,len(vx)))
     artifact=None
     if task["mode"]=="train" and not request["probe"]:
@@ -154,7 +156,7 @@ def _execute_numpy(request,root):
     for weight in weights:
         h.update(weight.tobytes())
     elapsed=time.perf_counter()-started
-    return {"status":"PASSED","peak_rss_bytes":_peak_rss(),"elapsed_seconds":elapsed,"committed_updates":steps,"training_samples_processed":samples,"resumed_from_step":resumed_from,"session_updates":steps-resumed_from,"validation_before":initial,"validation_after":final,"parameter_digest":h.hexdigest(),"artifact":artifact.name if artifact else None,"numpy_version":np.__version__}
+    return {"status":"PASSED","peak_rss_bytes":_peak_rss(),"elapsed_seconds":elapsed,"committed_updates":steps,"training_samples_processed":samples,"resumed_from_step":resumed_from,"session_updates":steps-resumed_from,"validation_before":initial,"validation_after":final,"parameter_digest":h.hexdigest(),"artifact":artifact.name if artifact else None,"numpy_version":np.__version__,"optimizer":settings}
 
 
 def main():

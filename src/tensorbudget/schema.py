@@ -3,6 +3,8 @@ from pathlib import Path
 
 from .common import BudgetError, GIB, choice, expect_keys, integer, mapping, number, read_document
 
+from .optimizer import DEFAULT, normalize
+
 MLP_KINDS = ("numpy_mlp", "torch_mlp")
 
 DTYPES = {"fp32": 4, "fp64": 8, "fp16": 2, "bf16": 2, "int8": 1, "int4": 0.5}
@@ -59,9 +61,16 @@ class Workload:
         task = mapping(raw["task"], "task")
         mode = choice(task.get("mode"), ("inference", "train"), "task.mode")
         if kind in MLP_KINDS:
-            allowed = {"mode", "effective_batch", "steps", "learning_rate", "seed"}
+            allowed = {"mode", "effective_batch", "steps", "learning_rate", "seed", "optimizer"}
             expect_keys(task, {"mode"}, allowed, "task")
+            optimizer = normalize(task.get("optimizer", DEFAULT))
             task = {"mode":mode, "effective_batch":integer(task.get("effective_batch", 16), "effective_batch", 1, 4096), "steps":integer(task.get("steps", 20), "steps", 1, 100000), "learning_rate":number(task.get("learning_rate", 0.05), "learning_rate", 1e-12, 10), "seed":integer(task.get("seed",42), "seed", 0, 2**32-1)}
+            if optimizer != DEFAULT:
+                if mode != "train":
+                    raise BudgetError("stateful optimizers require training")
+                if optimizer["kind"] == "adamw" and task["learning_rate"]*optimizer["weight_decay"] > 1:
+                    raise BudgetError("learning_rate * weight_decay must not exceed one")
+                task["optimizer"] = optimizer
         else:
             allowed = {"mode", "context_length", "batch", "dtype", "cache_dtype", "method", "lora_rank", "gradient_checkpointing"}
             expect_keys(task, {"mode", "context_length", "dtype"}, allowed, "task")

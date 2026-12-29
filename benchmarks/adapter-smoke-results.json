@@ -1,0 +1,28 @@
+{
+  "adapter": {
+    "implementation": "CPython",
+    "name": "matrix-regression",
+    "python": "3.12.3",
+    "reference": "adapter_demo:factory",
+    "source_sha256": "9e3484df351c9b51b0740e7269fbb2a77621f47bbcda0c64a99360b7e1b6ac15",
+    "version": "1.0"
+  },
+  "budget_limit_bytes": 469762048,
+  "candidate": {
+    "batch": 512
+  },
+  "estimated_peak_bytes": 84562944,
+  "measurement_scope": "single worker host RSS; adapter estimates and metrics are self-reported",
+  "probe_metrics": {
+    "mean_squared_error": 16.3727876349297,
+    "updates": 2
+  },
+  "probe_peak_rss_bytes": 38019072,
+  "probe_status": "PROBE_PASSED",
+  "run_metrics": {
+    "mean_squared_error": 6.8452085935528595e-06,
+    "updates": 80
+  },
+  "run_peak_rss_bytes": 38047744,
+  "run_status": "RUN_COMPLETED"
+}

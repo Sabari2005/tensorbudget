@@ -25,6 +25,8 @@ jobs:
       - run: python benchmarks/torch-smoke.py --out torch-smoke-results.json
       - run: python benchmarks/calibration-smoke.py --backend both --out calibration-smoke-results.json
       - run: python benchmarks/checkpoint-smoke.py --backend both --out checkpoint-smoke-results.json
+      - run: python benchmarks/optimizer-smoke.py --backend both --out optimizer-smoke-results.json
+      - run: python benchmarks/adapter-smoke.py --out adapter-smoke-results.json
       - uses: actions/upload-artifact@v4
         with:
           name: cpu-runtime-evidence
@@ -32,3 +34,5 @@ jobs:
             torch-smoke-results.json
             calibration-smoke-results.json
             checkpoint-smoke-results.json
+            optimizer-smoke-results.json
+            adapter-smoke-results.json

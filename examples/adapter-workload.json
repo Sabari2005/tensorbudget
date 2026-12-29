@@ -1,0 +1,6 @@
+{
+  "config": {"rows": 2048, "columns": 32, "seed": 42, "steps": 80, "learning_rate": 0.1},
+  "candidates": [{"batch": 512}, {"batch": 128}, {"batch": 32}],
+  "input_files": [],
+  "budget": {"host_gib": 0.5, "headroom_gib": 0.0625, "estimate_seconds": 20, "probe_seconds": 20, "run_seconds": 30}
+}

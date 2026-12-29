@@ -3,11 +3,13 @@ import json
 import sys
 import zipfile
 import struct
+from pathlib import Path
 
 from . import __version__
 from .common import BudgetError, integer, number, read_document, write_document
 from .calibration import build_calibration, evidence_record
 from .backends import describe_backends
+from .adapters import adapter_plan, adapter_probe, adapter_run
 from .checkpoint import checkpoint_info
 from .execution import probe, run
 from .hardware import DeviceProfile
@@ -78,12 +80,36 @@ def parser():
     gguf.add_argument("--llama-bench",default="llama-bench")
     gguf.add_argument("--max-seconds",type=float,default=60)
     gguf.add_argument("--out",required=True)
+    external=commands.add_parser("adapter-plan")
+    external.add_argument("--adapter",required=True,help="explicit trusted Python module:factory")
+    external.add_argument("--workload",required=True)
+    external.add_argument("--out",required=True)
+    for name in ("adapter-probe","adapter-run"):
+        external=commands.add_parser(name)
+        external.add_argument("--adapter",required=True)
+        external.add_argument("--plan",required=True)
+        external.add_argument("--out",required=True)
+        if name=="adapter-probe":
+            external.add_argument("--max-candidates",type=int,default=3)
     return p
 
 
 def main(argv=None):
     args=parser().parse_args(argv)
     try:
+        if args.command.startswith("adapter-"):
+            if args.command=="adapter-plan":
+                spec=read_document(args.workload)
+                if isinstance(spec,dict) and isinstance(spec.get("input_files"),list):
+                    base=Path(args.workload).resolve().parent
+                    spec={**spec,"input_files":[str((base/path).resolve()) if isinstance(path,str) and path else path for path in spec["input_files"]]}
+                result=adapter_plan(args.adapter,spec)
+            elif args.command=="adapter-probe":
+                result=adapter_probe(args.adapter,read_document(args.plan),args.max_candidates)
+            else:
+                result=adapter_run(args.adapter,read_document(args.plan))
+            _emit(result,args.out)
+            return 0 if result["status"] in ("ESTIMATED","PROBE_PASSED","RUN_COMPLETED") else 3
         if args.command=="backends":
             _emit(describe_backends(),args.out)
             return 0

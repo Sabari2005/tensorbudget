@@ -3,3 +3,13 @@
 Run `python benchmarks/smoke.py` after installing the CPU extra. The suite measures three microbatch configurations, each repeated three times, with a fixed synthetic dataset, seed, effective batch, optimizer and training update count. Results record estimated memory, observed process peak RSS, elapsed worker time, validation metrics and sample/update accounting.
 
 This initial benchmark tracks the CPU backend's behavior. It is not equivalent to MLPerf, does not establish performance against other training frameworks and does not measure real LLMs or GPU inference.
+
+Run the stateful optimizer checkpoint equivalence benchmark with:
+
+```bash
+python benchmarks/optimizer-smoke.py --out optimizer-smoke-results.json
+```
+
+It resumes five committed FP64 updates through step twelve after a physical microbatch change from 1 to 16, and compares every final parameter with an uninterrupted run. Momentum SGD and AdamW are evaluated independently on NumPy and PyTorch CPU.
+
+Run the external adapter example with `python benchmarks/adapter-smoke.py --out adapter-smoke-results.json`. It verifies candidate selection and loss improvement on CPU, with independent process RSS observations.
