@@ -2,6 +2,8 @@
 
 Both CPU MLP backends support portable numeric checkpoints for plain SGD, momentum SGD and AdamW. They store model parameters, exact logical update count, NumPy PCG64 sampling state, original validation metrics, optimizer identity and numeric moment tensors where applicable, runtime identity, and an input/workload signature. The NPZ contains no pickle. Model parameter arrays, optimizer state arrays and metadata are individually integrity-checked on resume.
 
+If a long run fails despite passing a probe, [adaptive training recovery](adaptive.md) can automatically retry a smaller permitted microbatch from the last committed state.
+
 ## Start and resume
 
 ```bash
