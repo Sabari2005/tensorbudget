@@ -92,6 +92,9 @@ def _evaluate(np, x, y, weights, batch):
 
 
 def execute(request, root):
+    if request["workload"]["model"]["kind"]=="torch_mlp":
+        from .torch_backend import execute as execute_torch
+        return execute_torch(request,root)
     try:
         import numpy as np
     except ImportError as exc:

@@ -2,6 +2,9 @@
 
 ## Unreleased (0.2.0.dev0)
 
+- Optional real PyTorch CPU MLP execution with autograd, SGD, phase RSS/time observations and runtime identity checks.
+- Cross-backend FP64 gradient accumulation regression tests, compatible NPZ weights, and independent PyTorch CPU CI.
+
 - Bounded metadata-only GGUF v2/v3 inspection, selected tensor storage validation and header fingerprints.
 - CPU inference planning with F16 KV cache estimates, effective memory constraints and explicit context rejection.
 - Combined llama.cpp prompt/generation probes with child peak RSS evidence on Linux/macOS, timeout and bounded output monitoring.

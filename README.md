@@ -4,7 +4,7 @@
 
 TensorBudget is a local-first resource planning and verification toolkit. It models the cost of a workload, evaluates supported execution configurations, runs bounded calibration probes, and records evidence in a portable plan before the full workload is launched.
 
-TensorBudget is an early CPU-first toolkit, not a general-purpose model runtime. The development branch includes a complete NumPy classifier workflow, analytical decoder estimates, and a GGUF inference planning and synthetic runtime probe path.
+TensorBudget is an early CPU-first toolkit, not a general-purpose model runtime. The development branch includes complete NumPy and optional PyTorch CPU classifier workflows, analytical decoder estimates, and a GGUF inference planning and synthetic runtime probe path.
 
 ## Why TensorBudget?
 
@@ -45,6 +45,7 @@ The generic decoder estimate is intentionally marked uncertain. For local GGUF m
 | Safetensors and GGUF metadata | Header-only inspection; no weight deserialization |
 | GGUF CPU inference | Resource estimation and bounded combined prompt/generation probe with llama-bench |
 | NumPy MLP inference and training | CPU, FP32/FP64, synthetic or local NPZ datasets |
+| PyTorch MLP inference and training | Optional CPU backend, autograd, SGD, phase-level RSS/timing measurements |
 | Gradient accumulation | Preserves logical effective batch for supported MLP |
 | Planning | Strict resource constraints, deterministic candidate ordering, per-dtype Pareto annotations |
 | Verification | Bounded worker, empirical RSS observation, timeout |
@@ -68,6 +69,20 @@ The generic decoder estimate is intentionally marked uncertain. For local GGUF m
 Commands output JSON, including the candidate's phase-by-phase resource estimate, evidence status, observed memory and timing. File paths are local. The core package does not import NumPy or GPU libraries until an execution worker is launched.
 
 For YAML configurations, install the optional `yaml` extra.
+
+## PyTorch CPU training (development)
+
+Install the [optional PyTorch CPU backend](docs/pytorch.md) and run the same evidence-backed workflow:
+
+```bash
+python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install '.[torch]'
+tensorbudget plan --workload examples/torch-train.json --out artifacts/torch-plan.json
+tensorbudget probe --plan artifacts/torch-plan.json --out artifacts/torch-verified.json
+tensorbudget run --plan artifacts/torch-verified.json --out artifacts/torch-report.json --artifact artifacts/torch-model.npz
+```
+
+The worker records phase-aware memory samples and timings for the actual autograd training path. It does not automatically switch devices or claim CUDA support. See [the PyTorch guide](docs/pytorch.md).
 
 ## Local GGUF inference (development)
 
@@ -121,7 +136,7 @@ TensorBudget's current estimator is conservative and heuristic; its intervals ar
 
 ## Roadmap
 
-- v0.2: GGUF CPU planning and llama.cpp probing (development); real PyTorch/CUDA integration, phase-aware profiling and empirical calibration (planned).
+- v0.2: GGUF CPU planning and llama.cpp probing (development); PyTorch CPU integration and phase-aware profiling (development); CUDA integration and empirical calibration (planned).
 - v0.3: transactional checkpoint recovery and stronger training-equivalence validation.
 - v0.4: MLX, additional platform support and adapter SDK.
 - v0.5+: multi-device planning and resource-constrained benchmark expansion.
