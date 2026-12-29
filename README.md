@@ -126,7 +126,7 @@ Use the [external Python adapter SDK](docs/adapters.md) to connect a trusted tra
 }
 ```
 
-Candidate configurations are filtered by resource budget and logical batch divisibility. Microbatches accumulate normalized gradients before a single optimizer update. A larger physical microbatch is preferred within the chosen precision, but runtime speed is measured rather than inferred.
+Candidate configurations are filtered by resource budget and logical batch divisibility. Microbatches accumulate normalized gradients before a single optimizer update. A larger physical microbatch is preferred by default within the chosen precision. Opt into [measured candidate selection](docs/selection.md) with `probe --selection fastest` or `probe --selection lowest-rss` to compare successful probes.
 
 See [the workload reference](docs/workloads.md) for local datasets, trained artifacts, decoder estimation and exit codes.
 

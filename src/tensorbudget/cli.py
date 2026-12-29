@@ -55,6 +55,7 @@ def parser():
     verify.add_argument("--max-candidates",type=int,default=3)
     verify.add_argument("--max-seconds",type=float)
     verify.add_argument("--resume")
+    verify.add_argument("--selection",choices=("first-fit","lowest-rss","fastest"),default="first-fit")
     execute=commands.add_parser("run")
     execute.add_argument("--plan",required=True)
     execute.add_argument("--out")
@@ -158,7 +159,7 @@ def main(argv=None):
         if args.command=="probe":
             count=integer(args.max_candidates,"max_candidates",1,128)
             seconds=number(args.max_seconds,"max_seconds",0.1,3600) if args.max_seconds is not None else None
-            result=probe(read_document(args.plan),count,seconds,resume=args.resume)
+            result=probe(read_document(args.plan),count,seconds,resume=args.resume,selection=args.selection)
             _emit(result,args.out)
             return 0 if result["status"]=="PROBE_PASSED" else 3
         if args.command=="run-adaptive":

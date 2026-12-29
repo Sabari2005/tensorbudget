@@ -6,7 +6,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from .common import BudgetError, integer, number, read_document, write_document
+from .common import BudgetError, choice, integer, number, read_document, write_document
 from .checkpoint import checkpoint_output, file_digest as _file_digest, resolve_checkpoint
 from .hardware import DeviceProfile
 from .planner import Planner, seal, validate_plan
@@ -123,7 +123,8 @@ def _fresh(plan):
     return fresh
 
 
-def probe(plan, max_candidates=3, max_seconds=None, resume=None):
+def probe(plan, max_candidates=3, max_seconds=None, resume=None, selection="first-fit"):
+    selection=choice(selection,("first-fit","lowest-rss","fastest"),"selection")
     max_candidates=integer(max_candidates,"max_candidates",1,128)
     if max_seconds is not None:
         max_seconds=number(max_seconds,"max_seconds",0.1,3600)
@@ -143,7 +144,11 @@ def probe(plan, max_candidates=3, max_seconds=None, resume=None):
     resume_hash=_file_digest(resume_path) if resume_path else None
     observations=[]
     selected=None
+    selected_dtype=None
+    passed=[]
     for candidate in [c for c in fresh["candidates"] if c["status"]=="ESTIMATED"][:max_candidates]:
+        if selected_dtype is not None and candidate["dtype"]!=selected_dtype:
+            break
         remaining=deadline-time.monotonic()
         if remaining<=0:
             break
@@ -151,15 +156,25 @@ def probe(plan, max_candidates=3, max_seconds=None, resume=None):
         result=_run_worker(fresh["workload"],candidate,True,remaining,limit,expected_fingerprints=fingerprints,resume=resume_path,resume_fingerprint=resume_hash)
         observations.append({"candidate_id":candidate["id"],**result})
         if result["status"]=="PASSED":
-            selected=candidate["id"]
-            break
+            if selected_dtype is None:
+                selected_dtype=candidate["dtype"]
+            passed.append((candidate,result))
+            if selection=="first-fit":
+                break
         if result["status"]=="ERROR":
             break
+    if passed:
+        if selection=="lowest-rss":
+            selected=min(passed,key=lambda item:(item[1]["peak_rss_bytes"],item[1]["elapsed_seconds"],-item[0]["micro_batch"]))[0]["id"]
+        elif selection=="fastest":
+            selected=min(passed,key=lambda item:(item[1]["elapsed_seconds"],item[1]["peak_rss_bytes"],-item[0]["micro_batch"]))[0]["id"]
+        else:
+            selected=passed[0][0]["id"]
     if _input_fingerprints(fresh["workload"])!=fingerprints:
         raise BudgetError("input artifacts changed during probe")
     if resume_path and _file_digest(resume_path)!=resume_hash:
         raise BudgetError("checkpoint changed during probe")
-    return seal({**fresh,"status":"PROBE_PASSED" if selected else "PROBE_FAILED","selected":selected,"observations":observations,"input_fingerprints":fingerprints,**({"resume_fingerprint":resume_hash} if resume_hash else {})})
+    return seal({**fresh,"status":"PROBE_PASSED" if selected else "PROBE_FAILED","selected":selected,"observations":observations,"selection_policy":selection,"input_fingerprints":fingerprints,**({"resume_fingerprint":resume_hash} if resume_hash else {})})
 
 
 def run(plan, artifact=None, checkpoint=None, checkpoint_every=10, resume=None):

@@ -1,0 +1,183 @@
+{
+  "hardware": {
+    "accelerators": [],
+    "architecture": "x86_64",
+    "available_bytes": 15063474176,
+    "cgroup_available_bytes": null,
+    "cgroup_limit_bytes": null,
+    "cpu_model": "Intel Xeon Processor (Cascadelake)",
+    "effective_available_bytes": 15063474176,
+    "effective_cores": 6.0,
+    "installed_bytes": 16769335296,
+    "logical_cores": 6,
+    "os": "Linux"
+  },
+  "limitations": "One short probe per configuration; selection minimizes a measured probe metric, not a proven full-run optimum.",
+  "python": "3.12.3",
+  "records": [
+    {
+      "backend": "numpy_mlp",
+      "full_run": {
+        "committed_updates": 30,
+        "elapsed_seconds": 0.2987929080045433,
+        "peak_rss_bytes": 40517632,
+        "validation_after": {
+          "accuracy": 0.71484375,
+          "loss": 0.7772615235298872,
+          "samples": 512
+        }
+      },
+      "objective": "fastest",
+      "observations": [
+        {
+          "candidate_id": "fp32-mb128",
+          "elapsed_seconds": 0.06402060500113294,
+          "peak_rss_bytes": 40882176,
+          "status": "PASSED"
+        },
+        {
+          "candidate_id": "fp32-mb32",
+          "elapsed_seconds": 0.07186903000547318,
+          "peak_rss_bytes": 40574976,
+          "status": "PASSED"
+        },
+        {
+          "candidate_id": "fp32-mb8",
+          "elapsed_seconds": 0.060058013994421344,
+          "peak_rss_bytes": 40697856,
+          "status": "PASSED"
+        },
+        {
+          "candidate_id": "fp32-mb1",
+          "elapsed_seconds": 0.10047449500416405,
+          "peak_rss_bytes": 40640512,
+          "status": "PASSED"
+        }
+      ],
+      "selected": "fp32-mb8"
+    },
+    {
+      "backend": "numpy_mlp",
+      "full_run": {
+        "committed_updates": 30,
+        "elapsed_seconds": 0.37551912399794674,
+        "peak_rss_bytes": 40620032,
+        "validation_after": {
+          "accuracy": 0.71484375,
+          "loss": 0.7772615235298872,
+          "samples": 512
+        }
+      },
+      "objective": "lowest-rss",
+      "observations": [
+        {
+          "candidate_id": "fp32-mb128",
+          "elapsed_seconds": 0.0527905959970667,
+          "peak_rss_bytes": 40919040,
+          "status": "PASSED"
+        },
+        {
+          "candidate_id": "fp32-mb32",
+          "elapsed_seconds": 0.05957971099996939,
+          "peak_rss_bytes": 40620032,
+          "status": "PASSED"
+        },
+        {
+          "candidate_id": "fp32-mb8",
+          "elapsed_seconds": 0.06191284800297581,
+          "peak_rss_bytes": 40599552,
+          "status": "PASSED"
+        },
+        {
+          "candidate_id": "fp32-mb1",
+          "elapsed_seconds": 0.10601414099801332,
+          "peak_rss_bytes": 40710144,
+          "status": "PASSED"
+        }
+      ],
+      "selected": "fp32-mb8"
+    },
+    {
+      "backend": "torch_mlp",
+      "full_run": {
+        "committed_updates": 30,
+        "elapsed_seconds": 3.200329958999646,
+        "peak_rss_bytes": 303579136,
+        "validation_after": {
+          "accuracy": 0.71484375,
+          "loss": 0.7772616501897573,
+          "samples": 512
+        }
+      },
+      "objective": "fastest",
+      "observations": [
+        {
+          "candidate_id": "fp32-mb128",
+          "elapsed_seconds": 4.0479503690003185,
+          "peak_rss_bytes": 303484928,
+          "status": "PASSED"
+        },
+        {
+          "candidate_id": "fp32-mb32",
+          "elapsed_seconds": 3.0597641470012604,
+          "peak_rss_bytes": 303640576,
+          "status": "PASSED"
+        },
+        {
+          "candidate_id": "fp32-mb8",
+          "elapsed_seconds": 3.121151187995565,
+          "peak_rss_bytes": 303341568,
+          "status": "PASSED"
+        },
+        {
+          "candidate_id": "fp32-mb1",
+          "elapsed_seconds": 3.4612404829968,
+          "peak_rss_bytes": 302342144,
+          "status": "PASSED"
+        }
+      ],
+      "selected": "fp32-mb32"
+    },
+    {
+      "backend": "torch_mlp",
+      "full_run": {
+        "committed_updates": 30,
+        "elapsed_seconds": 6.376374022998789,
+        "peak_rss_bytes": 302231552,
+        "validation_after": {
+          "accuracy": 0.71484375,
+          "loss": 0.7772615683214603,
+          "samples": 512
+        }
+      },
+      "objective": "lowest-rss",
+      "observations": [
+        {
+          "candidate_id": "fp32-mb128",
+          "elapsed_seconds": 2.997093589998258,
+          "peak_rss_bytes": 303398912,
+          "status": "PASSED"
+        },
+        {
+          "candidate_id": "fp32-mb32",
+          "elapsed_seconds": 3.016604999000265,
+          "peak_rss_bytes": 303198208,
+          "status": "PASSED"
+        },
+        {
+          "candidate_id": "fp32-mb8",
+          "elapsed_seconds": 3.393663042996195,
+          "peak_rss_bytes": 303439872,
+          "status": "PASSED"
+        },
+        {
+          "candidate_id": "fp32-mb1",
+          "elapsed_seconds": 3.560490984003991,
+          "peak_rss_bytes": 302350336,
+          "status": "PASSED"
+        }
+      ],
+      "selected": "fp32-mb1"
+    }
+  ]
+}
