@@ -1,0 +1,51 @@
+{
+  "limitations": "Small FP64 CPU MLP workloads with stateless SGD; no accelerator migration claim.",
+  "records": [
+    {
+      "backend": "numpy_mlp",
+      "checkpoint_bytes": 7524,
+      "checkpoint_step": 5,
+      "equivalence_passed": true,
+      "final_checkpoint_step": 12,
+      "initial_microbatch": 1,
+      "max_absolute_parameter_difference": 0.0,
+      "new_updates": 7,
+      "resumed_from_step": 5,
+      "resumed_microbatch": 16,
+      "resumed_validation": {
+        "accuracy": 0.6484375,
+        "loss": 0.9140703146344258,
+        "samples": 128
+      },
+      "total_updates": 12,
+      "uninterrupted_validation": {
+        "accuracy": 0.6484375,
+        "loss": 0.9140703146344258,
+        "samples": 128
+      }
+    },
+    {
+      "backend": "torch_mlp",
+      "checkpoint_bytes": 7545,
+      "checkpoint_step": 5,
+      "equivalence_passed": true,
+      "final_checkpoint_step": 12,
+      "initial_microbatch": 1,
+      "max_absolute_parameter_difference": 5.551115123125783e-17,
+      "new_updates": 7,
+      "resumed_from_step": 5,
+      "resumed_microbatch": 16,
+      "resumed_validation": {
+        "accuracy": 0.6484375,
+        "loss": 0.9140703146344258,
+        "samples": 128
+      },
+      "total_updates": 12,
+      "uninterrupted_validation": {
+        "accuracy": 0.6484375,
+        "loss": 0.9140703146344258,
+        "samples": 128
+      }
+    }
+  ]
+}

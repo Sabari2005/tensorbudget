@@ -6,6 +6,8 @@ import zipfile
 from pathlib import Path
 
 from .common import BudgetError, MIB, read_document, write_document
+from .checkpoint import maybe_checkpoint, restore_checkpoint
+from .backends import dispatch
 
 
 def _peak_rss():
@@ -91,10 +93,11 @@ def _evaluate(np, x, y, weights, batch):
     return {"loss":total_loss/len(x),"accuracy":correct/len(x),"samples":len(x)}
 
 
-def execute(request, root):
-    if request["workload"]["model"]["kind"]=="torch_mlp":
-        from .torch_backend import execute as execute_torch
-        return execute_torch(request,root)
+def execute(request,root):
+    return dispatch(request,root,_execute_numpy)
+
+
+def _execute_numpy(request,root):
     try:
         import numpy as np
     except ImportError as exc:
@@ -108,13 +111,19 @@ def execute(request, root):
     dtype=np.float32 if candidate["dtype"]=="fp32" else np.float64
     micro=candidate["micro_batch"]
     x,y,vx,vy=_dataset(np,work,dtype)
-    weights=_weights(np,model,task,dtype)
-    initial=_evaluate(np,vx,vy,weights,min(256,len(vx)))
     rng=np.random.default_rng(task["seed"]+2)
-    steps=0
-    samples=0
+    restored=restore_checkpoint(np,request,rng)
+    if restored is None:
+        weights=_weights(np,model,task,dtype)
+        steps=0
+        initial=_evaluate(np,vx,vy,weights,min(256,len(vx)))
+    else:
+        weights,steps,initial=restored
+    resumed_from=steps
+    samples=steps*task["effective_batch"]
     if task["mode"]=="train":
-        count=min(2,task["steps"]) if request["probe"] else task["steps"]
+        remaining=task["steps"]-steps
+        count=min(2,remaining) if request["probe"] else remaining
         for _ in range(count):
             idx=rng.choice(len(x),size=task["effective_batch"],replace=False)
             grads=[np.zeros_like(w) for w in weights]
@@ -135,6 +144,7 @@ def execute(request, root):
                 raise BudgetError("non-finite model parameters")
             steps+=1
             samples+=len(idx)
+            maybe_checkpoint(np,request,weights,rng,steps,initial)
     final=_evaluate(np,vx,vy,weights,min(micro,len(vx)))
     artifact=None
     if task["mode"]=="train" and not request["probe"]:
@@ -144,7 +154,7 @@ def execute(request, root):
     for weight in weights:
         h.update(weight.tobytes())
     elapsed=time.perf_counter()-started
-    return {"status":"PASSED","peak_rss_bytes":_peak_rss(),"elapsed_seconds":elapsed,"committed_updates":steps,"training_samples_processed":samples,"validation_before":initial,"validation_after":final,"parameter_digest":h.hexdigest(),"artifact":artifact.name if artifact else None,"numpy_version":np.__version__}
+    return {"status":"PASSED","peak_rss_bytes":_peak_rss(),"elapsed_seconds":elapsed,"committed_updates":steps,"training_samples_processed":samples,"resumed_from_step":resumed_from,"session_updates":steps-resumed_from,"validation_before":initial,"validation_after":final,"parameter_digest":h.hexdigest(),"artifact":artifact.name if artifact else None,"numpy_version":np.__version__}
 
 
 def main():

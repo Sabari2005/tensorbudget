@@ -40,3 +40,13 @@ python benchmarks/gguf-smoke.py --model stories260K.gguf --llama-bench /path/to/
 The reported throughput is a combined synthetic-token measurement on a tiny model, not a comparison to a production LLM or a claimed speedup. Results depend on hardware and software.
 
 References: [GGUF format specification](https://github.com/ggml-org/ggml/blob/master/docs/gguf.md), [llama-bench documentation](https://github.com/ggml-org/llama.cpp/tree/master/tools/llama-bench).
+
+## Analytical GPU offload planning
+
+```bash
+tensorbudget fit-offload --model model.gguf --prompt-tokens 512 --generation-tokens 128 --host-gib 8 --gpu-gib 4 --out offload-plan.json
+```
+
+The command scans actual layer tensor spans (including padding) from GGUF metadata and enumerates trailing transformer-block placements on one GPU. It estimates separate host and GPU weight and F16 KV-cache footprints, with heuristic 256 MiB host and 512 MiB GPU runtime reserves. Non-block tensors remain on the host. Complete contiguous block metadata is required. Supply an explicit `--gpu-index N` to cap the specified GPU budget by a detected NVIDIA device's free memory; without that flag the GPU is explicitly hypothetical.
+
+ESTIMATE_ONLY indicates that the analytical host staging envelope and estimated device memory are within the specified budgets. HOST_LOAD_UNCERTAIN means the estimated steady-state placement fits but full-file staging is not established. INFEASIBLE means no block count fits the modeled budgets. There is no automatic execution path for these plans, no VRAM measurement, and no GPU verification claim. The CPU `probe-gguf` command continues to reject offload-plan schemas.

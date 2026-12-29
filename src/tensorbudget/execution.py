@@ -1,4 +1,3 @@
-import hashlib
 import os
 import shutil
 import subprocess
@@ -8,17 +7,11 @@ import time
 from pathlib import Path
 
 from .common import BudgetError, integer, number, read_document, write_document
+from .checkpoint import checkpoint_output, file_digest as _file_digest, resolve_checkpoint
 from .hardware import DeviceProfile
 from .planner import Planner, seal, validate_plan
 from .schema import MLP_KINDS, Workload
-
-
-def _file_digest(path):
-    h=hashlib.sha256()
-    with open(path,"rb") as stream:
-        for chunk in iter(lambda:stream.read(1<<20),b""):
-            h.update(chunk)
-    return h.hexdigest()
+from .runtime_identity import numpy_runtime_identity, torch_runtime_identity
 
 
 def _input_fingerprints(work):
@@ -43,12 +36,13 @@ def _rss(pid):
         return None
 
 
-def _run_worker(work, candidate, probe, timeout, limit, artifact=None, expected_fingerprints=None):
+def _run_worker(work, candidate, probe, timeout, limit, artifact=None, expected_fingerprints=None, resume=None, resume_fingerprint=None, checkpoint=None, checkpoint_every=10):
     with tempfile.TemporaryDirectory(prefix="tensorbudget-") as directory:
         root=Path(directory)
         request=root/"request.json"
         output=root/"result.json"
-        write_document(request,{"workload":work,"candidate":candidate,"probe":probe})
+        identity = torch_runtime_identity() if work["model"]["kind"]=="torch_mlp" else numpy_runtime_identity()
+        write_document(request,{"runtime_identity":identity,"workload":work,"candidate":candidate,"probe":probe,"input_fingerprints":expected_fingerprints if expected_fingerprints is not None else _input_fingerprints(work),"resume":resume,"resume_fingerprint":resume_fingerprint,"checkpoint":checkpoint,"checkpoint_every":checkpoint_every})
         env={**os.environ, "OMP_NUM_THREADS":"1","OPENBLAS_NUM_THREADS":"1","MKL_NUM_THREADS":"1","NUMEXPR_NUM_THREADS":"1"}
         started=time.monotonic()
         observed=0
@@ -123,13 +117,13 @@ def _fresh(plan):
     profile=DeviceProfile.detect()
     if plan["hardware_fingerprint"]!=profile.fingerprint():
         raise BudgetError("hardware profile changed; generate a new plan")
-    fresh = Planner(profile).plan(Workload.parse(plan["workload"])).data
-    if fresh.get("runtime_identity") != plan.get("runtime_identity"):
+    fresh = Planner(profile,plan.get("calibration_snapshot")).plan(Workload.parse(plan["workload"])).data
+    if plan.get("runtime_identity") is not None and fresh.get("runtime_identity") != plan.get("runtime_identity"):
         raise BudgetError("runtime environment changed; generate a new plan")
     return fresh
 
 
-def probe(plan, max_candidates=3, max_seconds=None):
+def probe(plan, max_candidates=3, max_seconds=None, resume=None):
     max_candidates=integer(max_candidates,"max_candidates",1,128)
     if max_seconds is not None:
         max_seconds=number(max_seconds,"max_seconds",0.1,3600)
@@ -143,6 +137,10 @@ def probe(plan, max_candidates=3, max_seconds=None):
         budget=min(budget,max_seconds)
     deadline=time.monotonic()+budget
     fingerprints=_input_fingerprints(fresh["workload"])
+    resume_path=str(resolve_checkpoint(resume)) if resume is not None else None
+    if resume_path and fresh["workload"]["task"]["mode"]!="train":
+        raise BudgetError("checkpoint resume requires a training workload")
+    resume_hash=_file_digest(resume_path) if resume_path else None
     observations=[]
     selected=None
     for candidate in [c for c in fresh["candidates"] if c["status"]=="ESTIMATED"][:max_candidates]:
@@ -150,7 +148,7 @@ def probe(plan, max_candidates=3, max_seconds=None):
         if remaining<=0:
             break
         limit=fresh["effective_budget_bytes"]-fresh["headroom_bytes"]
-        result=_run_worker(fresh["workload"],candidate,True,remaining,limit)
+        result=_run_worker(fresh["workload"],candidate,True,remaining,limit,expected_fingerprints=fingerprints,resume=resume_path,resume_fingerprint=resume_hash)
         observations.append({"candidate_id":candidate["id"],**result})
         if result["status"]=="PASSED":
             selected=candidate["id"]
@@ -159,10 +157,12 @@ def probe(plan, max_candidates=3, max_seconds=None):
             break
     if _input_fingerprints(fresh["workload"])!=fingerprints:
         raise BudgetError("input artifacts changed during probe")
-    return seal({**fresh,"status":"PROBE_PASSED" if selected else "PROBE_FAILED","selected":selected,"observations":observations,"input_fingerprints":fingerprints})
+    if resume_path and _file_digest(resume_path)!=resume_hash:
+        raise BudgetError("checkpoint changed during probe")
+    return seal({**fresh,"status":"PROBE_PASSED" if selected else "PROBE_FAILED","selected":selected,"observations":observations,"input_fingerprints":fingerprints,**({"resume_fingerprint":resume_hash} if resume_hash else {})})
 
 
-def run(plan, artifact=None):
+def run(plan, artifact=None, checkpoint=None, checkpoint_every=10, resume=None):
     fresh=_fresh(plan)
     if plan["status"]!="PROBE_PASSED":
         raise BudgetError("execution requires a probe-passed plan")
@@ -177,8 +177,18 @@ def run(plan, artifact=None):
         raise BudgetError("input artifacts changed; replan and probe")
     if artifact and Path(artifact).exists():
         raise BudgetError("artifact already exists; choose a new output")
+    interval=integer(checkpoint_every,"checkpoint_every",1,100000)
+    resume_path=str(resolve_checkpoint(resume)) if resume is not None else None
+    resume_hash=_file_digest(resume_path) if resume_path else None
+    if resume_hash!=plan.get("resume_fingerprint"):
+        raise BudgetError("resume checkpoint does not match probe; replan and probe with --resume")
+    if (checkpoint or resume) and plan["workload"]["task"]["mode"]!="train":
+        raise BudgetError("checkpoints require training mode")
     limit=fresh["effective_budget_bytes"]-fresh["headroom_bytes"]
-    result=_run_worker(plan["workload"],candidate,False,plan["workload"]["budget"]["run_seconds"],limit,artifact,expected_fingerprints=fingerprints)
+    with checkpoint_output(checkpoint,resume_path,plan["workload"],artifact) as target:
+        result=_run_worker(plan["workload"],candidate,False,plan["workload"]["budget"]["run_seconds"],limit,artifact,expected_fingerprints=fingerprints,resume=resume_path,resume_fingerprint=resume_hash,checkpoint=target,checkpoint_every=interval)
+        if target and Path(target).is_file():
+            result["checkpoint"]={"path":target,"sha256":_file_digest(target)}
     if _input_fingerprints(plan["workload"])!=fingerprints:
         raise BudgetError("input artifacts changed during execution")
-    return {"schema_version":1,"status":"RUN_COMPLETED" if result["status"]=="PASSED" else "RUN_FAILED","plan_digest":plan["digest"],"candidate_id":selected,"result":result}
+    return seal({"schema_version":1,"status":"RUN_COMPLETED" if result["status"]=="PASSED" else "RUN_FAILED","plan_digest":plan["digest"],"candidate_id":selected,"result":result,"hardware_fingerprint":plan["hardware_fingerprint"]})

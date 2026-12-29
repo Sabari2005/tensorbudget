@@ -3,6 +3,7 @@ import math
 import time
 
 from .common import BudgetError
+from .checkpoint import maybe_checkpoint, restore_checkpoint
 from .phase import PhaseProfiler
 from .worker import _dataset, _peak_rss, _weights
 
@@ -47,14 +48,20 @@ def _execute(request,root):
             torch.set_num_threads(1)
             dtype = np.float32 if candidate["dtype"]=="fp32" else np.float64
             x,y,vx,vy = [torch.from_numpy(a) for a in _dataset(np,work,dtype)]
-            parameters = [torch.nn.Parameter(torch.from_numpy(a),requires_grad=task["mode"]=="train") for a in _weights(np,model,task,dtype)]
-            optimizer = torch.optim.SGD(parameters,lr=task["learning_rate"],foreach=False) if task["mode"]=="train" else None
             rng = np.random.default_rng(task["seed"]+2)
-        with phases.measure("evaluation"):
-            initial = _evaluate(torch,vx,vy,parameters,micro)
-        updates,processed = 0,0
+            restored = restore_checkpoint(np,request,rng)
+            arrays,updates,initial = restored if restored is not None else (_weights(np,model,task,dtype),0,None)
+            parameters = [torch.nn.Parameter(torch.from_numpy(a),requires_grad=task["mode"]=="train") for a in arrays]
+            del arrays,restored
+            optimizer = torch.optim.SGD(parameters,lr=task["learning_rate"],foreach=False) if task["mode"]=="train" else None
+        if initial is None:
+            with phases.measure("evaluation"):
+                initial = _evaluate(torch,vx,vy,parameters,micro)
+        resumed_from = updates
+        processed = updates*active
         if task["mode"]=="train":
-            steps = min(2,task["steps"]) if request["probe"] else task["steps"]
+            remaining = task["steps"]-updates
+            steps = min(2,remaining) if request["probe"] else remaining
             for _ in range(steps):
                 indices = rng.choice(len(x),size=active,replace=False)
                 optimizer.zero_grad(set_to_none=True)
@@ -74,6 +81,9 @@ def _execute(request,root):
                         raise BudgetError("non-finite model parameters")
                 updates += 1
                 processed += active
+                if request.get("checkpoint") and not request["probe"] and (updates%request["checkpoint_every"]==0 or updates==task["steps"]):
+                    with phases.measure("checkpoint"):
+                        maybe_checkpoint(np,request,[p.detach().numpy() for p in parameters],rng,updates,initial)
         with phases.measure("evaluation"):
             final = _evaluate(torch,vx,vy,parameters,micro)
         with phases.measure("export"):
@@ -85,7 +95,7 @@ def _execute(request,root):
             if task["mode"]=="train" and not request["probe"]:
                 artifact = root/"weights.npz"
                 np.savez(artifact,**dict(zip(("w1","b1","w2","b2"),arrays)))
-    return {"status":"PASSED","backend":"torch_cpu","device":"cpu","torch_version":str(torch.__version__),"numpy_version":np.__version__,"peak_rss_bytes":_peak_rss(),"elapsed_seconds":time.perf_counter()-start,"committed_updates":updates,"training_samples_processed":processed,"validation_before":initial,"validation_after":final,"parameter_digest":h.hexdigest(),"artifact":artifact.name if artifact else None,"phase_measurement":"sampled process RSS at phase boundaries and every 5 ms; not an allocation-level peak","phases":phases.evidence()}
+    return {"status":"PASSED","backend":"torch_cpu","device":"cpu","torch_version":str(torch.__version__),"numpy_version":np.__version__,"peak_rss_bytes":_peak_rss(),"elapsed_seconds":time.perf_counter()-start,"committed_updates":updates,"training_samples_processed":processed,"resumed_from_step":resumed_from,"session_updates":updates-resumed_from,"validation_before":initial,"validation_after":final,"parameter_digest":h.hexdigest(),"artifact":artifact.name if artifact else None,"phase_measurement":"sampled process RSS at phase boundaries and every 5 ms; not an allocation-level peak","phases":phases.evidence()}
 
 
 def execute(request,root):

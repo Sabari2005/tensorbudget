@@ -48,16 +48,23 @@ The generic decoder estimate is intentionally marked uncertain. For local GGUF m
 | PyTorch MLP inference and training | Optional CPU backend, autograd, SGD, phase-level RSS/timing measurements |
 | Gradient accumulation | Preserves logical effective batch for supported MLP |
 | Planning | Strict resource constraints, deterministic candidate ordering, per-dtype Pareto annotations |
+| Empirical calibration | Versioned CPU run evidence, held-out shape validation, conservative admission guard |
+| Transactional checkpoints | Resume supported CPU SGD training with exact RNG and logical step state |
+| GGUF GPU placement | Analytical single-GPU trailing-block enumeration; not verified execution |
 | Verification | Bounded worker, empirical RSS observation, timeout |
 | Execution | Requires probe-passed plan and rechecks resource/input fingerprints |
 | Training artifact | Local NPZ model weight export |
-| Checkpoint recovery / GPU training / general LLM serving | Planned, not implemented |
+| GPU training / general LLM serving | Planned, not implemented |
 
 ## Interfaces
 
 | Command | Purpose |
 |---|---|
 | `doctor` | Inventory CPU and memory, including effective visible limits |
+| `backends` | Discover built-in backend capabilities and optional dependencies |
+| `checkpoint-info PATH` | Inspect last committed checkpoint step and metadata |
+| `calibrate --evidence PLAN REPORT --out FILE` | Fit a versioned calibration snapshot from completed runs |
+| `fit-offload --model FILE --host-gib H --gpu-gib G ...` | Estimate single-GPU GGUF block placement |
 | `inspect PATH` | Inspect local model metadata, safetensors or GGUF headers |
 | `estimate --workload FILE` | Produce an analytical plan |
 | `plan --workload FILE --out PLAN` | Save a resource-bounded execution proposal |
@@ -96,6 +103,10 @@ tensorbudget probe-gguf --plan artifacts/gguf-plan.json --llama-bench llama-benc
 
 The CPU planner uses file storage, model attention metadata, F16 KV cache estimates, and a runtime reserve. A valid estimate is distinct from a measured combined prompt/generation probe. See the [GGUF guide](docs/gguf.md) and [measured smoke evidence](benchmarks/gguf-smoke-results.json).
 
+## Calibration and training recovery
+
+Use [empirical calibration](docs/calibration.md) to learn memory predictions from completed, verified runs. Use [transactional checkpoints](docs/checkpoints.md) to resume training from a committed SGD update with a different physical microbatch or resource budget. Discover built-in backend capabilities using `tensorbudget backends`. The [GGUF guide](docs/gguf.md) also describes single-GPU analytical offload planning.
+
 ## Workload specification
 
 ```json
@@ -132,12 +143,12 @@ The core tests validate schemas, memory formulas, budget constraints, metadata p
 
 ## Limitations
 
-TensorBudget's current estimator is conservative and heuristic; its intervals are not calibrated probabilities. The process RSS monitor is sampled, not a hard OS-level memory limiter; an allocation can exceed a budget between samples. A short probe cannot guarantee that a complete run succeeds. Plans are integrity-checked with SHA-256, not cryptographically authenticated. GPU execution, distributed training, checkpoint resume, generalized decoder serving and calibrated decoder memory predictions are future work. The GGUF probe is a short CPU benchmark, not a production inference guarantee.
+TensorBudget's current estimator is conservative and heuristic; its intervals are not calibrated probabilities. The process RSS monitor is sampled, not a hard OS-level memory limiter; an allocation can exceed a budget between samples. A short probe cannot guarantee that a complete run succeeds. Plans are integrity-checked with SHA-256, not cryptographically authenticated. GPU execution, distributed training, generalized decoder serving and calibrated decoder memory predictions are future work. CPU calibration and checkpoint recovery are limited to the supported MLP backends. The GGUF probe is a short CPU benchmark, not a production inference guarantee.
 
 ## Roadmap
 
-- v0.2: GGUF CPU planning and llama.cpp probing (development); PyTorch CPU integration and phase-aware profiling (development); CUDA integration and empirical calibration (planned).
-- v0.3: transactional checkpoint recovery and stronger training-equivalence validation.
+- v0.2: GGUF CPU planning and llama.cpp probing (development); PyTorch CPU integration and phase-aware profiling (development); empirical CPU calibration, transactional CPU checkpoints and analytical GPU-offload planning (development); CUDA execution (planned).
+- v0.3: additional model families, optimizer checkpoint state, stronger training-equivalence validation and accelerator verification.
 - v0.4: MLX, additional platform support and adapter SDK.
 - v0.5+: multi-device planning and resource-constrained benchmark expansion.
 
