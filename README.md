@@ -60,6 +60,7 @@ The generic decoder estimate is intentionally marked uncertain. For local GGUF m
 
 | Command | Purpose |
 |---|---|
+| `adapter-plan / adapter-probe / adapter-run` | Explicit trusted Python adapter workflow |
 | `doctor` | Inventory CPU and memory, including effective visible limits |
 | `backends` | Discover built-in backend capabilities and optional dependencies |
 | `checkpoint-info PATH` | Inspect last committed checkpoint step and metadata |
@@ -105,7 +106,11 @@ The CPU planner uses file storage, model attention metadata, F16 KV cache estima
 
 ## Calibration and training recovery
 
-Use [empirical calibration](docs/calibration.md) to learn memory predictions from completed, verified runs. Use [transactional checkpoints](docs/checkpoints.md) to resume training from a committed SGD update with a different physical microbatch or resource budget. Discover built-in backend capabilities using `tensorbudget backends`. The [GGUF guide](docs/gguf.md) also describes single-GPU analytical offload planning.
+Use [empirical calibration](docs/calibration.md) to learn memory predictions from completed, verified runs. Use [transactional checkpoints](docs/checkpoints.md) to resume training from a committed SGD, momentum SGD or AdamW update with a different physical microbatch or resource budget. Discover built-in backend capabilities using `tensorbudget backends`. The [GGUF guide](docs/gguf.md) also describes single-GPU analytical offload planning.
+
+## Extend to your own model
+
+Use the [external Python adapter SDK](docs/adapters.md) to connect a trusted training or inference implementation. Configure ordered candidates, include input file fingerprints and run resource-monitored probes before full execution. The [matrix regression example](examples/adapter_demo.py) demonstrates the interface.
 
 ## Workload specification
 
@@ -143,13 +148,13 @@ The core tests validate schemas, memory formulas, budget constraints, metadata p
 
 ## Limitations
 
-TensorBudget's current estimator is conservative and heuristic; its intervals are not calibrated probabilities. The process RSS monitor is sampled, not a hard OS-level memory limiter; an allocation can exceed a budget between samples. A short probe cannot guarantee that a complete run succeeds. Plans are integrity-checked with SHA-256, not cryptographically authenticated. GPU execution, distributed training, generalized decoder serving and calibrated decoder memory predictions are future work. CPU calibration and checkpoint recovery are limited to the supported MLP backends. The GGUF probe is a short CPU benchmark, not a production inference guarantee.
+TensorBudget's current estimator is conservative and heuristic; its intervals are not calibrated probabilities. The process RSS monitor is sampled, not a hard OS-level memory limiter; an allocation can exceed a budget between samples. A short probe cannot guarantee that a complete run succeeds. Plans are integrity-checked with SHA-256, not cryptographically authenticated. GPU execution, distributed training, generalized decoder serving and calibrated decoder memory predictions are future work. CPU calibration and checkpoint recovery are limited to the supported MLP backends. External adapters have host-only single-process RSS monitoring and self-reported metrics; they are not a sandbox and must implement their own checkpoint semantics. The GGUF probe is a short CPU benchmark, not a production inference guarantee.
 
 ## Roadmap
 
 - v0.2: GGUF CPU planning and llama.cpp probing (development); PyTorch CPU integration and phase-aware profiling (development); empirical CPU calibration, transactional CPU checkpoints and analytical GPU-offload planning (development); CUDA execution (planned).
-- v0.3: additional model families, optimizer checkpoint state, stronger training-equivalence validation and accelerator verification.
-- v0.4: MLX, additional platform support and adapter SDK.
+- v0.3: stateful optimizer checkpoints and stronger training-equivalence validation (development); more model families and accelerator verification (planned).
+- v0.4: external Python adapter SDK (development); MLX and additional platform support (planned).
 - v0.5+: multi-device planning and resource-constrained benchmark expansion.
 
 ## License

@@ -1,6 +1,6 @@
 # Transactional training checkpoints
 
-Both CPU MLP backends support portable numeric checkpoints for plain SGD without momentum. They store model parameters, exact logical update count, NumPy PCG64 sampling state, original validation metrics, stateless optimizer identity, runtime identity, and an input/workload signature. The NPZ contains no pickle. Model parameter arrays and metadata are individually integrity-checked on resume.
+Both CPU MLP backends support portable numeric checkpoints for plain SGD, momentum SGD and AdamW. They store model parameters, exact logical update count, NumPy PCG64 sampling state, original validation metrics, optimizer identity and numeric moment tensors where applicable, runtime identity, and an input/workload signature. The NPZ contains no pickle. Model parameter arrays, optimizer state arrays and metadata are individually integrity-checked on resume.
 
 ## Start and resume
 
@@ -11,7 +11,7 @@ tensorbudget run --plan verified.json --checkpoint state.npz --checkpoint-every 
 tensorbudget checkpoint-info state.npz
 ```
 
-If training stops, inspect the checkpoint to see the last committed logical update. Edit the workload so its target `task.steps` exceeds the stored step, optionally changing permitted microbatches and host/time budgets. The precision, backend, model dimensions, data, effective batch, seed, learning rate, and runtime versions must remain compatible. Replan and probe the actual checkpoint:
+If training stops, inspect the checkpoint to see the last committed logical update. Edit the workload so its target `task.steps` exceeds the stored step, optionally changing permitted microbatches and host/time budgets. The precision, backend, model dimensions, data, effective batch, seed, learning rate, optimizer settings, and runtime versions must remain compatible. Replan and probe the actual checkpoint:
 
 ```bash
 tensorbudget plan --workload examples/train.json --out resumed-plan.json
@@ -23,7 +23,7 @@ A successful run reports total committed updates and samples, the starting check
 
 Checkpoints are written to a staging file in the destination directory, flushed, then atomically replaced at a completed logical update. A checkpoint is also written at the final step. An exclusive output lock rejects concurrent TensorBudget writers and pre-existing destinations unless the destination is explicitly the resumed checkpoint. Interrupted writes can leave a staging file; a forcibly killed coordinator can leave a stale lock. Remove an orphan lock only after confirming that its owning process is no longer running. Restart from the last fully committed checkpoint.
 
-The current adapter uses stateless SGD; optimizer states for momentum, Adam, schedulers or mixed precision are not implemented. Backend or dtype migration is deliberately rejected, but microbatch and resource-budget replanning are supported. Hashes detect accidental changes, not maliciously forged files. Keep trusted inputs immutable during execution. Short probes and sampled RSS are not a guarantee of uninterrupted execution or durable storage under every filesystem/power-loss condition.
+Plain SGD retains the original version-1 format. Momentum SGD and AdamW use version 2 with individually hashed numeric arrays, respectively one and two state tensors per parameter. The committed logical update count also supplies AdamW bias-correction time. Changing optimizer settings invalidates resume. Schedulers, mixed precision and other optimizers are not implemented. Backend or dtype migration is deliberately rejected, but microbatch and resource-budget replanning are supported. Hashes detect accidental changes, not maliciously forged files. Keep trusted inputs immutable during execution. Short probes and sampled RSS are not a guarantee of uninterrupted execution or durable storage under every filesystem/power-loss condition.
 
 Reproduce checkpoint equivalence for both installed CPU runtimes:
 
@@ -31,4 +31,4 @@ Reproduce checkpoint equivalence for both installed CPU runtimes:
 python benchmarks/checkpoint-smoke.py --out checkpoint-smoke-results.json
 ```
 
-See [the recorded checkpoint benchmark](../benchmarks/checkpoint-smoke-results.json) for resumed-versus-uninterrupted parameter comparisons after changing the physical microbatch.
+See [the recorded checkpoint benchmark](../benchmarks/checkpoint-smoke-results.json) for resumed-versus-uninterrupted parameter comparisons after changing the physical microbatch. See also the [stateful optimizer benchmark](../benchmarks/optimizer-smoke.py) and [recorded results](../benchmarks/optimizer-smoke-results.json).

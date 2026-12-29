@@ -4,7 +4,9 @@
 
 `numpy_mlp` has integer input_dim, hidden_dim and classes. It is a two-layer dense classifier with tanh activation and softmax cross-entropy. It can initialize deterministic weights or accept a local NPZ file with w1, b1, w2 and b2. Inference should specify previously trained weights when evaluating a real model.
 
-`torch_mlp` uses the same dimensions and optional NPZ weights, with explicit `device: cpu` (default). It supports FP32/FP64 CPU training and inference using PyTorch autograd and SGD. CUDA requests are rejected. Install the optional torch extra and replan after runtime dependency changes. See [PyTorch CPU adapter](pytorch.md).
+`torch_mlp` uses the same dimensions and optional NPZ weights, with explicit `device: cpu` (default). It supports FP32/FP64 CPU training and inference using PyTorch autograd and the supported optimizers. CUDA requests are rejected. Install the optional torch extra and replan after runtime dependency changes. See [PyTorch CPU adapter](pytorch.md).
+
+For MLP training, `task.optimizer` accepts `{"kind":"sgd"}` (default), `{"kind":"sgd","momentum":0.9}` or `{"kind":"adamw","beta1":0.9,"beta2":0.999,"epsilon":1e-8,"weight_decay":0.01}`. Stateful settings are training-only and contribute to phase-wise memory estimates. All optimizer hyperparameters and logical batch must remain fixed during resume. The [AdamW example](../examples/adamw-train.json) is runnable on NumPy CPU.
 
 A dataset NPZ file contains train_x and val_x with shape (samples, input_dim), plus train_y and val_y containing integer class indices. Both the declared training and validation sample counts must match the stored arrays. Unexpected keys, unsafe object arrays, invalid labels and nonfinite values are rejected. The loader limits archive-expanded storage relative to the declared dimensions.
 
@@ -46,7 +48,7 @@ print(result)
 2: invalid request, configuration, stale plan or I/O error
 3: failed probe or execution
 
-See [calibration](calibration.md) for optional evidence-based memory prediction and [checkpoints](checkpoints.md) for resume-aware training. The `backends` command describes supported model kinds and whether optional dependencies are detected.
+See [external adapters](adapters.md) for custom trusted Python implementations, [calibration](calibration.md) for optional evidence-based memory prediction and [checkpoints](checkpoints.md) for resume-aware training. The `backends` command describes supported model kinds and whether optional dependencies are detected.
 
 ## Security boundary
 

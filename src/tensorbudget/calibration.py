@@ -3,6 +3,7 @@ import statistics
 
 from .common import BudgetError, digest, integer
 from .estimate import estimate
+from .optimizer import DEFAULT, normalize
 from .schema import MLP_KINDS, Workload
 
 _SCHEMA = "tensorbudget.calibration.v1"
@@ -16,7 +17,7 @@ def _seal(document):
 
 
 def _key(work, dtype, hardware, runtime):
-    return {"estimator":_ESTIMATOR,"hardware_fingerprint":hardware,"runtime":runtime,"kind":work["model"]["kind"],"mode":work["task"]["mode"],"dtype":dtype,"dataset_source":"local" if "path" in work["dataset"] else "synthetic","weights_source":"local" if "weights" in work["model"] else "synthetic"}
+    return {"estimator":_ESTIMATOR,"hardware_fingerprint":hardware,"runtime":runtime,"kind":work["model"]["kind"],"mode":work["task"]["mode"],"dtype":dtype,"dataset_source":"local" if "path" in work["dataset"] else "synthetic","weights_source":"local" if "weights" in work["model"] else "synthetic",**({"optimizer":work["task"]["optimizer"]} if "optimizer" in work["task"] else {})}
 
 
 def _shape(work, micro):
@@ -57,6 +58,8 @@ def evidence_record(plan, report):
     if candidate["estimate"]["peak_bytes"]!=baseline:
         raise BudgetError("calibration evidence uses an incompatible estimator")
     key = _key(w,dtype,plan["hardware_fingerprint"],plan["runtime_identity"])
+    if result.get("optimizer",DEFAULT)!=w["task"].get("optimizer",DEFAULT):
+        raise BudgetError("optimizer configuration does not match executed evidence")
     if result.get("numpy_version")!=key["runtime"]["numpy"] or (w["model"]["kind"]=="torch_mlp" and result.get("torch_version")!=key["runtime"]["torch"]):
         raise BudgetError("runtime version does not match executed evidence")
     return {"key":key,"shape":_shape(w,micro),"analytical_bytes":baseline,"observed_bytes":actual,"report_digest":report["digest"]}
@@ -66,8 +69,10 @@ def _record_check(record):
     if not isinstance(record,dict) or set(record)!={"key","shape","analytical_bytes","observed_bytes","report_digest"}:
         raise BudgetError("invalid calibration record")
     key = record["key"]
-    if not isinstance(key,dict) or set(key)!={"estimator","hardware_fingerprint","runtime","kind","mode","dtype","dataset_source","weights_source"} or key["estimator"]!=_ESTIMATOR or key["kind"] not in MLP_KINDS or key["mode"] not in ("train","inference") or key["dtype"] not in ("fp32","fp64") or key["dataset_source"] not in ("local","synthetic") or key["weights_source"] not in ("local","synthetic"):
+    if not isinstance(key,dict) or set(key)-{"optimizer"}!={"estimator","hardware_fingerprint","runtime","kind","mode","dtype","dataset_source","weights_source"} or key["estimator"]!=_ESTIMATOR or key["kind"] not in MLP_KINDS or key["mode"] not in ("train","inference") or key["dtype"] not in ("fp32","fp64") or key["dataset_source"] not in ("local","synthetic") or key["weights_source"] not in ("local","synthetic"):
         raise BudgetError("incompatible calibration key")
+    if "optimizer" in key and (key["mode"]!="train" or normalize(key["optimizer"])!=key["optimizer"] or key["optimizer"]==DEFAULT):
+        raise BudgetError("invalid calibration optimizer configuration")
     runtime = key["runtime"]
     expected = {"backend","numpy","python","implementation"}|({"torch"} if key["kind"]=="torch_mlp" else set())
     if not isinstance(runtime,dict) or set(runtime)!=expected or runtime["backend"]!=("torch_cpu" if key["kind"]=="torch_mlp" else "numpy_cpu") or any(not isinstance(v,str) or not v or len(v)>256 for v in runtime.values()):

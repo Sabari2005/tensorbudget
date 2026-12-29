@@ -1,6 +1,7 @@
 import ast
 import hashlib
 import json
+import math
 import os
 import tempfile
 import struct
@@ -9,9 +10,9 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from .common import BudgetError, MIB, digest, integer
+from .optimizer import PARAMETERS as _KEYS, config, slots, state_layout, validate_state
 
-_KEYS = ("w1","b1","w2","b2")
-_VERSION = 1
+_VERSIONS = (1,2)
 
 
 def file_digest(path):
@@ -27,7 +28,7 @@ def _signature(request):
     model = {k:v for k,v in work["model"].items() if k!="weights"}
     dataset = {k:v for k,v in work["dataset"].items() if k!="path"}
     task = {k:v for k,v in work["task"].items() if k!="steps"}
-    return digest({"model":model,"dataset":dataset,"task":task,"dtype":request["candidate"]["dtype"],"inputs":request.get("input_fingerprints",{}),"runtime_identity":request.get("runtime_identity"),"optimizer":"sgd_no_momentum_v1"})
+    return digest({"model":model,"dataset":dataset,"task":task,"dtype":request["candidate"]["dtype"],"inputs":request.get("input_fingerprints",{}),"runtime_identity":request.get("runtime_identity"),"optimizer":"numeric_state_v2" if slots(config(task)) else "sgd_no_momentum_v1"})
 
 
 def _array_digest(value):
@@ -38,20 +39,23 @@ def _array_digest(value):
     return h.hexdigest()
 
 
-def _metadata(request, arrays, rng, completed, initial):
-    unsigned = {"schema_version":_VERSION,"signature":_signature(request),"completed_updates":completed,"rng":rng.bit_generator.state,"runtime_identity":request.get("runtime_identity"),"optimizer":{"kind":"sgd","momentum":0.0,"state":{}},"validation_before":initial,"arrays":{key:_array_digest(a) for key,a in zip(_KEYS,arrays)}}
+def _metadata(request, arrays, rng, completed, initial, state):
+    settings = config(request["workload"]["task"])
+    unsigned = {"schema_version":2 if slots(settings) else 1,"signature":_signature(request),"completed_updates":completed,"rng":rng.bit_generator.state,"runtime_identity":request.get("runtime_identity"),"optimizer":{**settings,"state":{key:_array_digest(a) for key,a in state.items()}},"validation_before":initial,"arrays":{key:_array_digest(a) for key,a in zip(_KEYS,arrays)}}
     return {**unsigned,"digest":digest(unsigned)}
 
 
-def save_checkpoint(np, path, request, arrays, rng, completed, initial):
+def save_checkpoint(np, path, request, arrays, rng, completed, initial, state=None):
     target = Path(path)
     values = [np.ascontiguousarray(a) for a in arrays]
-    metadata = _metadata(request,values,rng,completed,initial)
+    state = {key:np.ascontiguousarray(value) for key,value in (state or {}).items()}
+    validate_state(np,config(request["workload"]["task"]),values,state)
+    metadata = _metadata(request,values,rng,completed,initial,state)
     data = np.frombuffer(json.dumps(metadata,sort_keys=True,separators=(",",":"),allow_nan=False).encode(),dtype=np.uint8)
     fd, staging = tempfile.mkstemp(prefix=".tensorbudget-checkpoint-",suffix=".npz",dir=target.parent)
     try:
         with os.fdopen(fd,"wb") as stream:
-            np.savez(stream,metadata=data,**dict(zip(_KEYS,values)))
+            np.savez(stream,metadata=data,**dict(zip(_KEYS,values)),**state)
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(staging,target)
@@ -69,6 +73,24 @@ def save_checkpoint(np, path, request, arrays, rng, completed, initial):
             os.unlink(staging)
 
 
+def _check_array_header(np, archive, name, shape, dtype):
+    info = archive.getinfo(name+".npy")
+    with archive.open(info) as stream:
+        version = np.lib.format.read_magic(stream)
+        if version == (1,0):
+            actual, fortran, kind = np.lib.format.read_array_header_1_0(stream)
+        elif version == (2,0):
+            actual, fortran, kind = np.lib.format.read_array_header_2_0(stream)
+        else:
+            raise BudgetError("unsupported checkpoint array format")
+        if shape is None:
+            if len(actual)!=1 or not 0 < actual[0] <= MIB:
+                raise BudgetError("invalid checkpoint metadata shape")
+            shape = actual
+        if actual != shape or fortran or kind != dtype or info.file_size-stream.tell() != math.prod(shape)*dtype.itemsize:
+            raise BudgetError("checkpoint NPY header does not match expected size, shape or dtype")
+
+
 def restore_checkpoint(np, request, rng):
     path = request.get("resume")
     if not path:
@@ -79,25 +101,34 @@ def restore_checkpoint(np, request, rng):
     d,h,c = (model[k] for k in ("input_dim","hidden_dim","classes"))
     shapes = ((d,h),(h,),(h,c),(c,))
     dtype = np.dtype(np.float32 if request["candidate"]["dtype"]=="fp32" else np.float64)
-    max_size = (d*h+h+h*c+c)*dtype.itemsize+2*MIB
+    settings = config(request["workload"]["task"])
+    layout = state_layout(settings)
+    names = (*_KEYS,*layout,"metadata")
+    max_size = (d*h+h+h*c+c)*dtype.itemsize*(1+len(slots(settings)))+2*MIB
     if Path(path).stat().st_size>max_size or file_digest(path)!=request.get("resume_fingerprint"):
         raise BudgetError("checkpoint changed or exceeds expected size")
     with zipfile.ZipFile(path) as archive:
         members = archive.infolist()
-        if len(members)!=5 or set(i.filename for i in members)!={k+".npy" for k in (*_KEYS,"metadata")} or sum(i.file_size for i in members)>max_size:
+        if len(members)!=len(names) or set(i.filename for i in members)!={k+".npy" for k in names} or sum(i.file_size for i in members)>max_size:
             raise BudgetError("checkpoint archive has invalid members or expanded size")
+        _check_array_header(np,archive,"metadata",None,np.dtype(np.uint8))
+        for key,shape in zip(_KEYS,shapes):
+            _check_array_header(np,archive,key,shape,dtype)
+        for key,(_,i) in layout.items():
+            _check_array_header(np,archive,key,shapes[i],dtype)
     with np.load(path,allow_pickle=False) as archive:
         raw = archive["metadata"]
         if raw.ndim!=1 or raw.dtype!=np.uint8 or raw.size> MIB:
             raise BudgetError("invalid checkpoint metadata")
         metadata = json.loads(raw.tobytes())
         arrays = [archive[k] for k in _KEYS]
+        state = {key:archive[key] for key in layout}
     if file_digest(path)!=request["resume_fingerprint"]:
         raise BudgetError("checkpoint changed during loading")
     expected = {"schema_version","signature","completed_updates","rng","runtime_identity","optimizer","validation_before","arrays","digest"}
-    if not isinstance(metadata,dict) or set(metadata)!=expected or metadata["schema_version"]!=_VERSION or metadata["digest"]!=digest({k:v for k,v in metadata.items() if k!="digest"}):
+    if not isinstance(metadata,dict) or set(metadata)!=expected or metadata["schema_version"]!=(2 if slots(settings) else 1) or metadata["digest"]!=digest({k:v for k,v in metadata.items() if k!="digest"}):
         raise BudgetError("invalid checkpoint metadata digest")
-    if metadata["runtime_identity"]!=request.get("runtime_identity") or metadata["optimizer"]!={"kind":"sgd","momentum":0.0,"state":{}}:
+    if metadata["runtime_identity"]!=request.get("runtime_identity") or metadata["optimizer"]!={**settings,"state":{key:_array_digest(np.ascontiguousarray(a)) for key,a in state.items()}}:
         raise BudgetError("checkpoint runtime or optimizer state is incompatible")
     if metadata["signature"]!=_signature(request):
         raise BudgetError("checkpoint workload, precision or input data do not match")
@@ -108,6 +139,7 @@ def restore_checkpoint(np, request, rng):
         raise BudgetError("checkpoint parameters have invalid shape, dtype or values")
     if metadata["arrays"]!={key:_array_digest(np.ascontiguousarray(a)) for key,a in zip(_KEYS,arrays)}:
         raise BudgetError("checkpoint parameter digest mismatch")
+    validate_state(np,settings,arrays,state)
     initial = metadata["validation_before"]
     if not isinstance(initial,dict) or set(initial)!={"loss","accuracy","samples"} or type(initial["samples"])!=int or initial["samples"]!=request["workload"]["dataset"]["validation_samples"] or not isinstance(initial["loss"],(float,int)) or not 0<=initial["loss"]<float("inf") or not isinstance(initial["accuracy"],(float,int)) or not 0<=initial["accuracy"]<=1:
         raise BudgetError("invalid checkpoint validation metrics")
@@ -115,13 +147,13 @@ def restore_checkpoint(np, request, rng):
         rng.bit_generator.state = metadata["rng"]
     except (ValueError,TypeError,KeyError) as exc:
         raise BudgetError("invalid checkpoint RNG state") from exc
-    return arrays,completed,initial
+    return arrays,completed,initial,state
 
 
-def maybe_checkpoint(np, request, arrays, rng, completed, initial):
+def maybe_checkpoint(np, request, arrays, rng, completed, initial, state=None):
     path = request.get("checkpoint")
     if path and not request["probe"] and (completed%request["checkpoint_every"]==0 or completed==request["workload"]["task"]["steps"]):
-        save_checkpoint(np,path,request,arrays,rng,completed,initial)
+        save_checkpoint(np,path,request,arrays,rng,completed,initial,state)
 
 
 def resolve_checkpoint(path):
@@ -179,7 +211,7 @@ def checkpoint_info(path):
     if not isinstance(header,dict) or header.get("descr")!="|u1" or header.get("fortran_order") is not False or header.get("shape")!=(len(data),) or len(data)>MIB:
         raise BudgetError("invalid checkpoint metadata array layout")
     metadata=json.loads(data)
-    if not isinstance(metadata,dict) or metadata.get("schema_version")!=_VERSION or metadata.get("digest")!=digest({k:v for k,v in metadata.items() if k!="digest"}):
+    if not isinstance(metadata,dict) or metadata.get("schema_version") not in _VERSIONS or metadata.get("digest")!=digest({k:v for k,v in metadata.items() if k!="digest"}):
         raise BudgetError("invalid checkpoint metadata digest")
     integer(metadata.get("completed_updates"),"completed_updates",1,100000)
-    return {"schema_version":_VERSION,"completed_updates":metadata["completed_updates"],"signature":metadata["signature"],"runtime_identity":metadata["runtime_identity"],"optimizer":metadata["optimizer"],"validation_before":metadata["validation_before"],"metadata_digest":metadata["digest"],"verification":"metadata only; parameter and workload validation occur during resume"}
+    return {"schema_version":metadata["schema_version"],"completed_updates":metadata["completed_updates"],"signature":metadata["signature"],"runtime_identity":metadata["runtime_identity"],"optimizer":metadata["optimizer"],"validation_before":metadata["validation_before"],"metadata_digest":metadata["digest"],"verification":"metadata only; parameter and workload validation occur during resume"}

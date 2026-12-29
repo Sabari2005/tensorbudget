@@ -4,6 +4,7 @@ import time
 
 from .common import BudgetError
 from .checkpoint import maybe_checkpoint, restore_checkpoint
+from .optimizer import config, torch_optimizer, torch_state
 from .phase import PhaseProfiler
 from .worker import _dataset, _peak_rss, _weights
 
@@ -34,6 +35,7 @@ def _execute(request,root):
     model,task = work["model"],work["task"]
     if model["device"]!="cpu":
         raise BudgetError("only explicit CPU execution is supported")
+    settings = config(task)
     micro = candidate["micro_batch"]
     active = task["effective_batch"]
     if micro<1 or active%micro:
@@ -50,10 +52,11 @@ def _execute(request,root):
             x,y,vx,vy = [torch.from_numpy(a) for a in _dataset(np,work,dtype)]
             rng = np.random.default_rng(task["seed"]+2)
             restored = restore_checkpoint(np,request,rng)
-            arrays,updates,initial = restored if restored is not None else (_weights(np,model,task,dtype),0,None)
+            arrays,updates,initial,state = restored if restored is not None else (_weights(np,model,task,dtype),0,None,{})
             parameters = [torch.nn.Parameter(torch.from_numpy(a),requires_grad=task["mode"]=="train") for a in arrays]
             del arrays,restored
-            optimizer = torch.optim.SGD(parameters,lr=task["learning_rate"],foreach=False) if task["mode"]=="train" else None
+            optimizer = torch_optimizer(torch,parameters,settings,task["learning_rate"],state,updates) if task["mode"]=="train" else None
+            del state
         if initial is None:
             with phases.measure("evaluation"):
                 initial = _evaluate(torch,vx,vy,parameters,micro)
@@ -77,13 +80,13 @@ def _execute(request,root):
                     del loss,logits
                 with phases.measure("optimizer"):
                     optimizer.step()
-                    if not all(torch.isfinite(p).all().item() for p in parameters):
+                    if not all(torch.isfinite(p).all().item() for p in parameters) or not all(np.isfinite(a).all() for a in torch_state(optimizer,parameters,settings).values()):
                         raise BudgetError("non-finite model parameters")
                 updates += 1
                 processed += active
                 if request.get("checkpoint") and not request["probe"] and (updates%request["checkpoint_every"]==0 or updates==task["steps"]):
                     with phases.measure("checkpoint"):
-                        maybe_checkpoint(np,request,[p.detach().numpy() for p in parameters],rng,updates,initial)
+                        maybe_checkpoint(np,request,[p.detach().numpy() for p in parameters],rng,updates,initial,torch_state(optimizer,parameters,settings))
         with phases.measure("evaluation"):
             final = _evaluate(torch,vx,vy,parameters,micro)
         with phases.measure("export"):
@@ -95,7 +98,7 @@ def _execute(request,root):
             if task["mode"]=="train" and not request["probe"]:
                 artifact = root/"weights.npz"
                 np.savez(artifact,**dict(zip(("w1","b1","w2","b2"),arrays)))
-    return {"status":"PASSED","backend":"torch_cpu","device":"cpu","torch_version":str(torch.__version__),"numpy_version":np.__version__,"peak_rss_bytes":_peak_rss(),"elapsed_seconds":time.perf_counter()-start,"committed_updates":updates,"training_samples_processed":processed,"resumed_from_step":resumed_from,"session_updates":updates-resumed_from,"validation_before":initial,"validation_after":final,"parameter_digest":h.hexdigest(),"artifact":artifact.name if artifact else None,"phase_measurement":"sampled process RSS at phase boundaries and every 5 ms; not an allocation-level peak","phases":phases.evidence()}
+    return {"status":"PASSED","backend":"torch_cpu","device":"cpu","optimizer":settings,"torch_version":str(torch.__version__),"numpy_version":np.__version__,"peak_rss_bytes":_peak_rss(),"elapsed_seconds":time.perf_counter()-start,"committed_updates":updates,"training_samples_processed":processed,"resumed_from_step":resumed_from,"session_updates":updates-resumed_from,"validation_before":initial,"validation_after":final,"parameter_digest":h.hexdigest(),"artifact":artifact.name if artifact else None,"phase_measurement":"sampled process RSS at phase boundaries and every 5 ms; not an allocation-level peak","phases":phases.evidence()}
 
 
 def execute(request,root):
