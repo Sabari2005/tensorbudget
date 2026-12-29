@@ -51,6 +51,16 @@ def _cgroup_root():
     return root
 
 
+def _cpu_model():
+    try:
+        for line in Path("/proc/cpuinfo").read_text().splitlines():
+            if line.startswith("model name"):
+                return line.split(":",1)[1].strip()[:256]
+    except (OSError,ValueError,IndexError):
+        pass
+    return platform.processor()[:256] or None
+
+
 def _nvidia():
     if not shutil.which("nvidia-smi"):
         return []
@@ -78,6 +88,7 @@ class DeviceProfile:
     cgroup_available_bytes: int | None
     effective_available_bytes: int | None
     accelerators: tuple
+    cpu_model: str | None = None
 
     @classmethod
     def detect(cls):
@@ -99,7 +110,7 @@ class DeviceProfile:
                 effective_cores = min(effective_cores, int(quota)/int(period))
         except (OSError, ValueError):
             pass
-        return cls(platform.system(), platform.machine(), cores, effective_cores, installed, available, limit, cg_available, effective_available, tuple(_nvidia()))
+        return cls(platform.system(), platform.machine(), cores, effective_cores, installed, available, limit, cg_available, effective_available, tuple(_nvidia()), _cpu_model())
 
     def to_dict(self):
         result = asdict(self)

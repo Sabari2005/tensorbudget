@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased (0.2.0.dev0)
+## Unreleased (0.2.0.dev1)
+
+- Empirical memory calibration snapshots, deterministic held-out evaluation, compatible-runtime gating and non-decreasing admission guards.
+- Atomic CPU SGD checkpoints, metadata inspection, RNG restoration, resume-aware probes and numerical/failure-injection regression tests.
+- Built-in backend capability discovery and single-GPU GGUF analytical layer placement.
 
 - Optional real PyTorch CPU MLP execution with autograd, SGD, phase RSS/time observations and runtime identity checks.
 - Cross-backend FP64 gradient accumulation regression tests, compatible NPZ weights, and independent PyTorch CPU CI.

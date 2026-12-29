@@ -1,0 +1,499 @@
+{
+  "digest": "9f409a1306463a258dda2a20436deb1fee0221e64235c548ae26f4ab17dbfdce",
+  "groups": [
+    {
+      "baseline_holdout_median_ape": 1.266283045707806,
+      "calibrated_holdout_median_ape": 0.0026117929739945655,
+      "distinct_shapes": 6,
+      "envelope": {
+        "classes": [
+          4,
+          4
+        ],
+        "effective_batch": [
+          16,
+          16
+        ],
+        "hidden_dim": [
+          24,
+          96
+        ],
+        "input_dim": [
+          16,
+          16
+        ],
+        "micro_batch": [
+          8,
+          8
+        ],
+        "samples": [
+          96,
+          384
+        ],
+        "steps": [
+          6,
+          6
+        ],
+        "validation_samples": [
+          128,
+          128
+        ]
+      },
+      "guarded_upper_ratio": 0.5084147970256493,
+      "holdout_covered": 2,
+      "holdout_shapes": 2,
+      "id": "3cfe5b19e02d71c708f6b9b1bc7cf3de0cb8600c56cf02854dec91539872c122",
+      "key": {
+        "dataset_source": "synthetic",
+        "dtype": "fp32",
+        "estimator": "mlp_peak_v1",
+        "hardware_fingerprint": "53ec4f4366b614cd4e6bf538523ac276ffd200fa2f113ebf64a54c3026c30ee9",
+        "kind": "numpy_mlp",
+        "mode": "train",
+        "runtime": {
+          "backend": "numpy_cpu",
+          "implementation": "cpython",
+          "numpy": "1.26.4",
+          "python": "3.12.3"
+        },
+        "weights_source": "synthetic"
+      },
+      "median_ratio": 0.44090608580296464,
+      "observations": 6,
+      "status": "VALIDATED",
+      "train_shapes": 4
+    },
+    {
+      "baseline_holdout_median_ape": 0.7878945112488968,
+      "calibrated_holdout_median_ape": 0.0003217179152852201,
+      "distinct_shapes": 6,
+      "envelope": {
+        "classes": [
+          4,
+          4
+        ],
+        "effective_batch": [
+          16,
+          16
+        ],
+        "hidden_dim": [
+          24,
+          96
+        ],
+        "input_dim": [
+          16,
+          16
+        ],
+        "micro_batch": [
+          8,
+          8
+        ],
+        "samples": [
+          96,
+          384
+        ],
+        "steps": [
+          6,
+          6
+        ],
+        "validation_samples": [
+          128,
+          128
+        ]
+      },
+      "guarded_upper_ratio": 0.6439112294171131,
+      "holdout_covered": 2,
+      "holdout_shapes": 2,
+      "id": "5391cd8a2f26c41a951c0be28151972c11774f9ed11ff29d27d5fda0bdb46287",
+      "key": {
+        "dataset_source": "synthetic",
+        "dtype": "fp32",
+        "estimator": "mlp_peak_v1",
+        "hardware_fingerprint": "53ec4f4366b614cd4e6bf538523ac276ffd200fa2f113ebf64a54c3026c30ee9",
+        "kind": "torch_mlp",
+        "mode": "train",
+        "runtime": {
+          "backend": "torch_cpu",
+          "implementation": "cpython",
+          "numpy": "1.26.4",
+          "python": "3.12.3",
+          "torch": "2.7.1+cpu"
+        },
+        "weights_source": "synthetic"
+      },
+      "median_ratio": 0.5592245943478196,
+      "observations": 6,
+      "status": "VALIDATED",
+      "train_shapes": 4
+    }
+  ],
+  "records": [
+    {
+      "analytical_bytes": 85003840,
+      "key": {
+        "dataset_source": "synthetic",
+        "dtype": "fp32",
+        "estimator": "mlp_peak_v1",
+        "hardware_fingerprint": "53ec4f4366b614cd4e6bf538523ac276ffd200fa2f113ebf64a54c3026c30ee9",
+        "kind": "numpy_mlp",
+        "mode": "train",
+        "runtime": {
+          "backend": "numpy_cpu",
+          "implementation": "cpython",
+          "numpy": "1.26.4",
+          "python": "3.12.3"
+        },
+        "weights_source": "synthetic"
+      },
+      "observed_bytes": 37441536,
+      "report_digest": "0dc8aec0dbcf0417a81a0a08617fdd012906aa6e2b0d9a0a67f47432cf874966",
+      "shape": {
+        "classes": 4,
+        "effective_batch": 16,
+        "hidden_dim": 96,
+        "input_dim": 16,
+        "micro_batch": 8,
+        "samples": 384,
+        "steps": 6,
+        "validation_samples": 128
+      }
+    },
+    {
+      "analytical_bytes": 537958720,
+      "key": {
+        "dataset_source": "synthetic",
+        "dtype": "fp32",
+        "estimator": "mlp_peak_v1",
+        "hardware_fingerprint": "53ec4f4366b614cd4e6bf538523ac276ffd200fa2f113ebf64a54c3026c30ee9",
+        "kind": "torch_mlp",
+        "mode": "train",
+        "runtime": {
+          "backend": "torch_cpu",
+          "implementation": "cpython",
+          "numpy": "1.26.4",
+          "python": "3.12.3",
+          "torch": "2.7.1+cpu"
+        },
+        "weights_source": "synthetic"
+      },
+      "observed_bytes": 300986368,
+      "report_digest": "10ff2b2da2d7c61ae960bb661cf60cb1c9832c97ebf64bd94e31b74ebb890ac6",
+      "shape": {
+        "classes": 4,
+        "effective_batch": 16,
+        "hidden_dim": 48,
+        "input_dim": 16,
+        "micro_batch": 8,
+        "samples": 192,
+        "steps": 6,
+        "validation_samples": 128
+      }
+    },
+    {
+      "analytical_bytes": 537988672,
+      "key": {
+        "dataset_source": "synthetic",
+        "dtype": "fp32",
+        "estimator": "mlp_peak_v1",
+        "hardware_fingerprint": "53ec4f4366b614cd4e6bf538523ac276ffd200fa2f113ebf64a54c3026c30ee9",
+        "kind": "torch_mlp",
+        "mode": "train",
+        "runtime": {
+          "backend": "torch_cpu",
+          "implementation": "cpython",
+          "numpy": "1.26.4",
+          "python": "3.12.3",
+          "torch": "2.7.1+cpu"
+        },
+        "weights_source": "synthetic"
+      },
+      "observed_bytes": 301232128,
+      "report_digest": "326bf2ab834d2df796b42bace2025ed2830bd17a3a3b7f26fbf02c71f6983fb7",
+      "shape": {
+        "classes": 4,
+        "effective_batch": 16,
+        "hidden_dim": 96,
+        "input_dim": 16,
+        "micro_batch": 8,
+        "samples": 384,
+        "steps": 6,
+        "validation_samples": 128
+      }
+    },
+    {
+      "analytical_bytes": 537948736,
+      "key": {
+        "dataset_source": "synthetic",
+        "dtype": "fp32",
+        "estimator": "mlp_peak_v1",
+        "hardware_fingerprint": "53ec4f4366b614cd4e6bf538523ac276ffd200fa2f113ebf64a54c3026c30ee9",
+        "kind": "torch_mlp",
+        "mode": "train",
+        "runtime": {
+          "backend": "torch_cpu",
+          "implementation": "cpython",
+          "numpy": "1.26.4",
+          "python": "3.12.3",
+          "torch": "2.7.1+cpu"
+        },
+        "weights_source": "synthetic"
+      },
+      "observed_bytes": 300867584,
+      "report_digest": "4a06424621341fff0b539e17459d447e9caa9c7de38548c1631aa30fb40223c1",
+      "shape": {
+        "classes": 4,
+        "effective_batch": 16,
+        "hidden_dim": 32,
+        "input_dim": 16,
+        "micro_batch": 8,
+        "samples": 128,
+        "steps": 6,
+        "validation_samples": 128
+      }
+    },
+    {
+      "analytical_bytes": 84958912,
+      "key": {
+        "dataset_source": "synthetic",
+        "dtype": "fp32",
+        "estimator": "mlp_peak_v1",
+        "hardware_fingerprint": "53ec4f4366b614cd4e6bf538523ac276ffd200fa2f113ebf64a54c3026c30ee9",
+        "kind": "numpy_mlp",
+        "mode": "train",
+        "runtime": {
+          "backend": "numpy_cpu",
+          "implementation": "cpython",
+          "numpy": "1.26.4",
+          "python": "3.12.3"
+        },
+        "weights_source": "synthetic"
+      },
+      "observed_bytes": 37560320,
+      "report_digest": "6f89c8b63e3afc8c37c5014b9af0bc413f8690cbf9a810ab4b334cc76c06504d",
+      "shape": {
+        "classes": 4,
+        "effective_batch": 16,
+        "hidden_dim": 24,
+        "input_dim": 16,
+        "micro_batch": 8,
+        "samples": 96,
+        "steps": 6,
+        "validation_samples": 128
+      }
+    },
+    {
+      "analytical_bytes": 537938752,
+      "key": {
+        "dataset_source": "synthetic",
+        "dtype": "fp32",
+        "estimator": "mlp_peak_v1",
+        "hardware_fingerprint": "53ec4f4366b614cd4e6bf538523ac276ffd200fa2f113ebf64a54c3026c30ee9",
+        "kind": "torch_mlp",
+        "mode": "train",
+        "runtime": {
+          "backend": "torch_cpu",
+          "implementation": "cpython",
+          "numpy": "1.26.4",
+          "python": "3.12.3",
+          "torch": "2.7.1+cpu"
+        },
+        "weights_source": "synthetic"
+      },
+      "observed_bytes": 300781568,
+      "report_digest": "8e413a243a68fae1cf694923114e6943f746458d52bce089ea56d17df71af512",
+      "shape": {
+        "classes": 4,
+        "effective_batch": 16,
+        "hidden_dim": 16,
+        "input_dim": 16,
+        "micro_batch": 8,
+        "samples": 64,
+        "steps": 6,
+        "validation_samples": 128
+      }
+    },
+    {
+      "analytical_bytes": 84973888,
+      "key": {
+        "dataset_source": "synthetic",
+        "dtype": "fp32",
+        "estimator": "mlp_peak_v1",
+        "hardware_fingerprint": "53ec4f4366b614cd4e6bf538523ac276ffd200fa2f113ebf64a54c3026c30ee9",
+        "kind": "numpy_mlp",
+        "mode": "train",
+        "runtime": {
+          "backend": "numpy_cpu",
+          "implementation": "cpython",
+          "numpy": "1.26.4",
+          "python": "3.12.3"
+        },
+        "weights_source": "synthetic"
+      },
+      "observed_bytes": 37593088,
+      "report_digest": "af8a71ff267b015b71a33cef1f4ff72cab4afdeaa7aef099747abf608f69c95b",
+      "shape": {
+        "classes": 4,
+        "effective_batch": 16,
+        "hidden_dim": 48,
+        "input_dim": 16,
+        "micro_batch": 8,
+        "samples": 192,
+        "steps": 6,
+        "validation_samples": 128
+      }
+    },
+    {
+      "analytical_bytes": 84983872,
+      "key": {
+        "dataset_source": "synthetic",
+        "dtype": "fp32",
+        "estimator": "mlp_peak_v1",
+        "hardware_fingerprint": "53ec4f4366b614cd4e6bf538523ac276ffd200fa2f113ebf64a54c3026c30ee9",
+        "kind": "numpy_mlp",
+        "mode": "train",
+        "runtime": {
+          "backend": "numpy_cpu",
+          "implementation": "cpython",
+          "numpy": "1.26.4",
+          "python": "3.12.3"
+        },
+        "weights_source": "synthetic"
+      },
+      "observed_bytes": 37507072,
+      "report_digest": "c2a31c12b695cd4046beb2d3560d5a641e291c99a7f593a149bb5b15d4ee4cbf",
+      "shape": {
+        "classes": 4,
+        "effective_batch": 16,
+        "hidden_dim": 64,
+        "input_dim": 16,
+        "micro_batch": 8,
+        "samples": 256,
+        "steps": 6,
+        "validation_samples": 128
+      }
+    },
+    {
+      "analytical_bytes": 84953920,
+      "key": {
+        "dataset_source": "synthetic",
+        "dtype": "fp32",
+        "estimator": "mlp_peak_v1",
+        "hardware_fingerprint": "53ec4f4366b614cd4e6bf538523ac276ffd200fa2f113ebf64a54c3026c30ee9",
+        "kind": "numpy_mlp",
+        "mode": "train",
+        "runtime": {
+          "backend": "numpy_cpu",
+          "implementation": "cpython",
+          "numpy": "1.26.4",
+          "python": "3.12.3"
+        },
+        "weights_source": "synthetic"
+      },
+      "observed_bytes": 37388288,
+      "report_digest": "c3e8aafcf145475c9f6eef6f9321637215a0ba0e899f56d2b237bffac4d2d518",
+      "shape": {
+        "classes": 4,
+        "effective_batch": 16,
+        "hidden_dim": 16,
+        "input_dim": 16,
+        "micro_batch": 8,
+        "samples": 64,
+        "steps": 6,
+        "validation_samples": 128
+      }
+    },
+    {
+      "analytical_bytes": 537943744,
+      "key": {
+        "dataset_source": "synthetic",
+        "dtype": "fp32",
+        "estimator": "mlp_peak_v1",
+        "hardware_fingerprint": "53ec4f4366b614cd4e6bf538523ac276ffd200fa2f113ebf64a54c3026c30ee9",
+        "kind": "torch_mlp",
+        "mode": "train",
+        "runtime": {
+          "backend": "torch_cpu",
+          "implementation": "cpython",
+          "numpy": "1.26.4",
+          "python": "3.12.3",
+          "torch": "2.7.1+cpu"
+        },
+        "weights_source": "synthetic"
+      },
+      "observed_bytes": 300797952,
+      "report_digest": "d630b021098b608d88de51e8270e3f358993bb4637a2541cc6f42ef768529b34",
+      "shape": {
+        "classes": 4,
+        "effective_batch": 16,
+        "hidden_dim": 24,
+        "input_dim": 16,
+        "micro_batch": 8,
+        "samples": 96,
+        "steps": 6,
+        "validation_samples": 128
+      }
+    },
+    {
+      "analytical_bytes": 537968704,
+      "key": {
+        "dataset_source": "synthetic",
+        "dtype": "fp32",
+        "estimator": "mlp_peak_v1",
+        "hardware_fingerprint": "53ec4f4366b614cd4e6bf538523ac276ffd200fa2f113ebf64a54c3026c30ee9",
+        "kind": "torch_mlp",
+        "mode": "train",
+        "runtime": {
+          "backend": "torch_cpu",
+          "implementation": "cpython",
+          "numpy": "1.26.4",
+          "python": "3.12.3",
+          "torch": "2.7.1+cpu"
+        },
+        "weights_source": "synthetic"
+      },
+      "observed_bytes": 300789760,
+      "report_digest": "e70930daa33c4b910e37b664d1b6515fb7921471ba6fc8d97dac5cefcf6e6e62",
+      "shape": {
+        "classes": 4,
+        "effective_batch": 16,
+        "hidden_dim": 64,
+        "input_dim": 16,
+        "micro_batch": 8,
+        "samples": 256,
+        "steps": 6,
+        "validation_samples": 128
+      }
+    },
+    {
+      "analytical_bytes": 84963904,
+      "key": {
+        "dataset_source": "synthetic",
+        "dtype": "fp32",
+        "estimator": "mlp_peak_v1",
+        "hardware_fingerprint": "53ec4f4366b614cd4e6bf538523ac276ffd200fa2f113ebf64a54c3026c30ee9",
+        "kind": "numpy_mlp",
+        "mode": "train",
+        "runtime": {
+          "backend": "numpy_cpu",
+          "implementation": "cpython",
+          "numpy": "1.26.4",
+          "python": "3.12.3"
+        },
+        "weights_source": "synthetic"
+      },
+      "observed_bytes": 37285888,
+      "report_digest": "ecfae96ab4a8d37a27c3b2a739b3aeb6abe9c6574f9a4992322152c808b5e08b",
+      "shape": {
+        "classes": 4,
+        "effective_batch": 16,
+        "hidden_dim": 32,
+        "input_dim": 16,
+        "micro_batch": 8,
+        "samples": 128,
+        "steps": 6,
+        "validation_samples": 128
+      }
+    }
+  ],
+  "schema": "tensorbudget.calibration.v1"
+}

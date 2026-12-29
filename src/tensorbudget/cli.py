@@ -1,13 +1,19 @@
 import argparse
 import json
 import sys
+import zipfile
+import struct
 
 from . import __version__
 from .common import BudgetError, integer, number, read_document, write_document
+from .calibration import build_calibration, evidence_record
+from .backends import describe_backends
+from .checkpoint import checkpoint_info
 from .execution import probe, run
 from .hardware import DeviceProfile
 from .gguf_runtime import fit_gguf, probe_gguf
 from .inspect import inspect_model
+from .offload import plan_offload
 from .planner import Planner
 from .schema import Workload
 
@@ -24,6 +30,11 @@ def parser():
     commands=p.add_subparsers(dest="command",required=True)
     doctor=commands.add_parser("doctor")
     doctor.add_argument("--out")
+    backends=commands.add_parser("backends")
+    backends.add_argument("--out")
+    state=commands.add_parser("checkpoint-info")
+    state.add_argument("path")
+    state.add_argument("--out")
     inspect=commands.add_parser("inspect")
     inspect.add_argument("path")
     inspect.add_argument("--out")
@@ -31,21 +42,37 @@ def parser():
         cmd=commands.add_parser(name)
         cmd.add_argument("--workload",required=True)
         cmd.add_argument("--out")
+        cmd.add_argument("--calibration")
+    calibrate=commands.add_parser("calibrate")
+    calibrate.add_argument("--evidence",nargs=2,action="append",required=True,metavar=("PLAN","REPORT"))
+    calibrate.add_argument("--out",required=True)
     verify=commands.add_parser("probe")
     verify.add_argument("--plan",required=True)
     verify.add_argument("--out",required=True)
     verify.add_argument("--max-candidates",type=int,default=3)
     verify.add_argument("--max-seconds",type=float)
+    verify.add_argument("--resume")
     execute=commands.add_parser("run")
     execute.add_argument("--plan",required=True)
     execute.add_argument("--out")
     execute.add_argument("--artifact")
+    execute.add_argument("--checkpoint")
+    execute.add_argument("--checkpoint-every",type=int,default=10)
+    execute.add_argument("--resume")
     fit=commands.add_parser("fit")
     fit.add_argument("--model",required=True)
     fit.add_argument("--prompt-tokens",type=int,required=True)
     fit.add_argument("--generation-tokens",type=int,default=128)
     fit.add_argument("--host-gib",type=float,required=True)
     fit.add_argument("--out")
+    offload=commands.add_parser("fit-offload")
+    offload.add_argument("--model",required=True)
+    offload.add_argument("--prompt-tokens",type=int,required=True)
+    offload.add_argument("--generation-tokens",type=int,default=128)
+    offload.add_argument("--host-gib",type=float,required=True)
+    offload.add_argument("--gpu-gib",type=float,required=True)
+    offload.add_argument("--gpu-index",type=int)
+    offload.add_argument("--out")
     gguf=commands.add_parser("probe-gguf")
     gguf.add_argument("--plan",required=True)
     gguf.add_argument("--llama-bench",default="llama-bench")
@@ -57,6 +84,22 @@ def parser():
 def main(argv=None):
     args=parser().parse_args(argv)
     try:
+        if args.command=="backends":
+            _emit(describe_backends(),args.out)
+            return 0
+        if args.command=="checkpoint-info":
+            _emit(checkpoint_info(args.path),args.out)
+            return 0
+        if args.command=="calibrate":
+            if len(args.evidence)>256:
+                raise BudgetError("at most 256 evidence pairs are supported")
+            result=build_calibration([evidence_record(read_document(p),read_document(r)) for p,r in args.evidence])
+            _emit(result,args.out)
+            return 0
+        if args.command=="fit-offload":
+            result=plan_offload(args.model,args.prompt_tokens,args.generation_tokens,args.host_gib,args.gpu_gib,args.gpu_index)
+            _emit(result,args.out)
+            return 1 if result["status"] in ("INFEASIBLE","UNSUPPORTED") else 0
         if args.command=="fit":
             result=fit_gguf(args.model,args.prompt_tokens,args.generation_tokens,args.host_gib)
             _emit(result,args.out)
@@ -73,20 +116,20 @@ def main(argv=None):
             _emit(result,args.out)
             return 1 if result.get("status")=="UNSUPPORTED" else 0
         if args.command in ("plan","estimate"):
-            result=Planner(DeviceProfile.detect()).plan(Workload.from_file(args.workload)).data
+            result=Planner(DeviceProfile.detect(),read_document(args.calibration) if args.calibration else None).plan(Workload.from_file(args.workload)).data
             _emit(result,args.out)
             return 1 if result["status"]=="INFEASIBLE" else 0
         if args.command=="probe":
             count=integer(args.max_candidates,"max_candidates",1,128)
             seconds=number(args.max_seconds,"max_seconds",0.1,3600) if args.max_seconds is not None else None
-            result=probe(read_document(args.plan),count,seconds)
+            result=probe(read_document(args.plan),count,seconds,resume=args.resume)
             _emit(result,args.out)
             return 0 if result["status"]=="PROBE_PASSED" else 3
         if args.command=="run":
-            result=run(read_document(args.plan),args.artifact)
+            result=run(read_document(args.plan),args.artifact,checkpoint=args.checkpoint,checkpoint_every=args.checkpoint_every,resume=args.resume)
             _emit(result,args.out)
             return 0 if result["status"]=="RUN_COMPLETED" else 3
-    except (BudgetError, OSError, ValueError, KeyError, TypeError) as exc:
+    except (BudgetError, OSError, ValueError, KeyError, TypeError, SyntaxError, zipfile.BadZipFile, struct.error) as exc:
         print(f"tensorbudget: {exc}",file=sys.stderr)
         return 2
     return 2

@@ -3,7 +3,8 @@ from dataclasses import dataclass
 from .common import BudgetError, GIB, digest
 from .estimate import estimate
 from .schema import MLP_KINDS, Workload
-from .runtime_identity import torch_runtime_identity
+from .runtime_identity import numpy_runtime_identity, torch_runtime_identity
+from .calibration import estimate_calibrated, validate_calibration
 
 
 def seal(plan):
@@ -34,12 +35,15 @@ class Plan:
 
 
 class Planner:
-    def __init__(self, profile):
+    def __init__(self, profile, calibration=None):
         self.profile = profile
+        self.calibration = validate_calibration(calibration) if calibration is not None else None
 
     def plan(self, workload):
         w=workload.data
         model,task=w["model"],w["task"]
+        runtime_identity = torch_runtime_identity() if model["kind"]=="torch_mlp" else numpy_runtime_identity() if model["kind"]=="numpy_mlp" else None
+        hardware_fingerprint = self.profile.fingerprint()
         effective = self.profile.effective_available_bytes
         limit = workload.host_budget_bytes
         if effective is not None:
@@ -54,11 +58,14 @@ class Planner:
                 if micro>active or active%micro:
                     continue
                 e=estimate(workload,dtype,micro)
+                if self.calibration is not None and model["kind"] in MLP_KINDS:
+                    e["calibration"] = estimate_calibrated(self.calibration,w,dtype,micro,e["peak_bytes"],hardware_fingerprint,runtime_identity)
+                admission = e.get("calibration",{}).get("admission_peak_bytes",e["peak_bytes"])
                 reason="analytical estimate within budget; probe required"
                 status="ESTIMATED"
-                if e["peak_bytes"]+headroom>limit:
+                if admission+headroom>limit:
                     status="INFEASIBLE"
-                    reason="estimated peak plus headroom exceeds available budget"
+                    reason="admission peak plus headroom exceeds available budget"
                 elif effective is None:
                     status="UNCERTAIN"
                     reason="effective available memory is unknown"
@@ -68,17 +75,22 @@ class Planner:
                 elif model["kind"] in MLP_KINDS and task["mode"]=="train" and micro!=active:
                     reason="gradient accumulation preserves effective batch; floating point order may differ"
                 candidates.append({"id":f"{dtype}-mb{micro}","dtype":dtype,"micro_batch":micro,"accumulation_steps":active//micro,"estimate":e,"status":status,"reason":reason})
+        def memory(candidate):
+            e=candidate["estimate"]
+            return e.get("calibration",{}).get("admission_peak_bytes",e["peak_bytes"])
         for c in candidates:
             rivals = [r for r in candidates if r["dtype"] == c["dtype"] and r["status"] == c["status"]]
             c["pareto_efficient"] = not any(
-                r["estimate"]["peak_bytes"] <= c["estimate"]["peak_bytes"] and
+                memory(r) <= memory(c) and
                 r["accumulation_steps"] <= c["accumulation_steps"] and
-                (r["estimate"]["peak_bytes"] < c["estimate"]["peak_bytes"] or r["accumulation_steps"] < c["accumulation_steps"])
+                (memory(r) < memory(c) or r["accumulation_steps"] < c["accumulation_steps"])
                 for r in rivals
             )
         order={"ESTIMATED":0,"UNCERTAIN":1,"INFEASIBLE":2}
-        candidates.sort(key=lambda c:(order[c["status"]],w["permitted"]["dtypes"].index(c["dtype"]),-c["micro_batch"],c["estimate"]["peak_bytes"]))
+        candidates.sort(key=lambda c:(order[c["status"]],w["permitted"]["dtypes"].index(c["dtype"]),-c["micro_batch"],memory(c)))
         selected=next((c["id"] for c in candidates if c["status"]=="ESTIMATED"),None)
         status="ESTIMATED" if selected else ("UNCERTAIN" if any(c["status"]=="UNCERTAIN" for c in candidates) else "INFEASIBLE")
-        runtime = {"runtime_identity":torch_runtime_identity()} if model["kind"]=="torch_mlp" else {}
-        return Plan(seal({**runtime,"schema_version":1,"workload":w,"profile":self.profile.to_dict(),"hardware_fingerprint":self.profile.fingerprint(),"effective_budget_bytes":limit,"headroom_bytes":headroom,"status":status,"selected":selected,"candidates":candidates,"observations":[]}))
+        runtime = {"runtime_identity":runtime_identity} if runtime_identity is not None else {}
+        if self.calibration is not None:
+            runtime["calibration_snapshot"]=self.calibration
+        return Plan(seal({**runtime,"schema_version":1,"workload":w,"profile":self.profile.to_dict(),"hardware_fingerprint":hardware_fingerprint,"effective_budget_bytes":limit,"headroom_bytes":headroom,"status":status,"selected":selected,"candidates":candidates,"observations":[]}))

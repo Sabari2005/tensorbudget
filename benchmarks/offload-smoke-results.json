@@ -1,0 +1,95 @@
+{
+  "architecture": "llama",
+  "candidates": [
+    {
+      "gpu_estimated_bytes": 537085440,
+      "gpu_kv_bytes": 32768,
+      "gpu_layers": 1,
+      "host_kv_bytes": 131072,
+      "host_layers": 4,
+      "host_load_envelope_bytes": 269784672,
+      "host_steady_state_bytes": 269570144,
+      "offloaded_weight_span_bytes": 181760,
+      "status": "ESTIMATE_ONLY"
+    },
+    {
+      "gpu_estimated_bytes": 537299968,
+      "gpu_kv_bytes": 65536,
+      "gpu_layers": 2,
+      "host_kv_bytes": 98304,
+      "host_layers": 3,
+      "host_load_envelope_bytes": 269784672,
+      "host_steady_state_bytes": 269355616,
+      "offloaded_weight_span_bytes": 363520,
+      "status": "ESTIMATE_ONLY"
+    },
+    {
+      "gpu_estimated_bytes": 537514496,
+      "gpu_kv_bytes": 98304,
+      "gpu_layers": 3,
+      "host_kv_bytes": 65536,
+      "host_layers": 2,
+      "host_load_envelope_bytes": 269784672,
+      "host_steady_state_bytes": 269141088,
+      "offloaded_weight_span_bytes": 545280,
+      "status": "ESTIMATE_ONLY"
+    },
+    {
+      "gpu_estimated_bytes": 537729024,
+      "gpu_kv_bytes": 131072,
+      "gpu_layers": 4,
+      "host_kv_bytes": 32768,
+      "host_layers": 1,
+      "host_load_envelope_bytes": 269784672,
+      "host_steady_state_bytes": 268926560,
+      "offloaded_weight_span_bytes": 727040,
+      "status": "ESTIMATE_ONLY"
+    },
+    {
+      "gpu_estimated_bytes": 537943552,
+      "gpu_kv_bytes": 163840,
+      "gpu_layers": 5,
+      "host_kv_bytes": 0,
+      "host_layers": 0,
+      "host_load_envelope_bytes": 269784672,
+      "host_steady_state_bytes": 268712032,
+      "offloaded_weight_span_bytes": 908800,
+      "status": "ESTIMATE_ONLY"
+    }
+  ],
+  "cpu_runtime_regression": {
+    "benchmark": {
+      "build_commit": "4855beff5",
+      "build_number": 13799,
+      "combined_tokens_per_second": 21.151311,
+      "generation_tokens": 8,
+      "prompt_tokens": 32
+    },
+    "peak_rss_bytes": 22802432,
+    "status": "PROBE_PASSED"
+  },
+  "device": {
+    "kind": "hypothetical",
+    "requested_bytes": 1073741824
+  },
+  "model_name": "stories260K.gguf",
+  "model_sha256": "047bf46455a544931cff6fef14d7910154c56afbc23ab1c5e56a72e69912c04b",
+  "notes": [
+    "Analytical suffix-block placement only; no GPU runtime is launched.",
+    "Tensor spans include alignment padding. Non-block tensors and the output head remain on host.",
+    "F16 K/V cache is apportioned by block count. GPU runtime reserve is a 512 MiB heuristic; host reserve is 256 MiB.",
+    "The host load envelope assumes the complete source file and KV cache can be resident during staging. A candidate exceeding it is explicitly uncertain. Actual backend allocations and GPU placement require hardware-backed validation."
+  ],
+  "selected": {
+    "gpu_estimated_bytes": 537943552,
+    "gpu_kv_bytes": 163840,
+    "gpu_layers": 5,
+    "host_kv_bytes": 0,
+    "host_layers": 0,
+    "host_load_envelope_bytes": 269784672,
+    "host_steady_state_bytes": 268712032,
+    "offloaded_weight_span_bytes": 908800,
+    "status": "ESTIMATE_ONLY"
+  },
+  "status": "ESTIMATE_ONLY"
+}

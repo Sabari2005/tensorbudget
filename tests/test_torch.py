@@ -40,7 +40,7 @@ class TorchPlanningTests(unittest.TestCase):
         e = estimate(work,"fp64",4)
         self.assertEqual(e["executability"],"torch_cpu")
         self.assertGreaterEqual(e["peak_bytes"],512*MIB)
-        self.assertEqual(set(e["phases"]),{"load","forward","backward","optimizer","evaluation","export"})
+        self.assertEqual(set(e["phases"]),{"load","forward","backward","optimizer","evaluation","export","checkpoint"})
         self.assertEqual(e["peak_bytes"],max(e["phases"].values()))
 
     def test_inference_phases(self):

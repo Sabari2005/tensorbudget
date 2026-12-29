@@ -12,3 +12,7 @@ def _version(package):
 
 def torch_runtime_identity():
     return {"backend":"torch_cpu","torch":_version("torch"),"numpy":_version("numpy"),"python":platform.python_version(),"implementation":sys.implementation.name}
+
+
+def numpy_runtime_identity():
+    return {"backend":"numpy_cpu","numpy":_version("numpy"),"python":platform.python_version(),"implementation":sys.implementation.name}

@@ -36,6 +36,7 @@ def estimate(workload, dtype, micro_batch):
         if task["mode"] == "train":
             phase["backward"] = resident+activation+weights*3
             phase["optimizer"] = resident+3*weights
+            phase["checkpoint"] = resident+3*weights+MIB
         phase["evaluation"] = resident+int(max(micro_batch, min(256,dataset["validation_samples"]))*(i+3*h+4*c)*size)
         if torch_backend:
             phase["load"] = max(phase["load"],overhead+data*3+weights*3)

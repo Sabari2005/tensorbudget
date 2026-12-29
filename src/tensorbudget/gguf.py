@@ -1,5 +1,6 @@
 import hashlib
 import math
+import re
 import struct
 from pathlib import Path
 
@@ -121,7 +122,7 @@ def inspect_gguf(path):
                 raise BudgetError("oversized GGUF tensor")
             kind, offset = r.unpack("I"), r.unpack("Q")
             types[str(kind)] = types.get(str(kind),0)+1
-            tensors.append((offset,elements,kind,dimensions[0]))
+            tensors.append((offset,elements,kind,dimensions[0],name))
             count += elements
         alignment = metadata.get("general.alignment",32)
         if type(alignment) is not int or not 1 <= alignment <= MIB or alignment & (alignment-1):
@@ -131,10 +132,15 @@ def inspect_gguf(path):
         if data_start > _LIMIT or payload <= 0:
             raise BudgetError("missing GGUF tensor data")
         tensors.sort()
-        for i,(offset,elements,kind,row_width) in enumerate(tensors):
+        layer_bytes = {}
+        for i,(offset,elements,kind,row_width,name) in enumerate(tensors):
             upper = tensors[i+1][0] if i+1<len(tensors) else payload
             if offset % alignment or not 0 <= offset < upper <= payload:
                 raise BudgetError("invalid or duplicate GGUF tensor offset")
+            match = re.fullmatch(r"blk\.(0|[1-9][0-9]{0,8})\..+",name)
+            if match:
+                index=match.group(1)
+                layer_bytes[index]=layer_bytes.get(index,0)+upper-offset
             layouts = {0:(1,4),1:(1,2),2:(32,18),3:(32,20),6:(32,22),7:(32,24),8:(32,34),10:(256,84),11:(256,110),12:(256,144),13:(256,176),14:(256,210),30:(1,2)}
             if kind in layouts:
                 block,width = layouts[kind]
@@ -153,4 +159,4 @@ def inspect_gguf(path):
         raise BudgetError("GGUF changed during inspection")
     architecture = metadata.get("general.architecture")
     fields = {suffix[1:]:metadata.get(str(architecture)+suffix) for suffix in _FIELDS}
-    return {"format":"gguf","version":version,"architecture":architecture,"name":metadata.get("general.name"),"tensor_count":n_tensors,"stored_elements":count,"tensor_bytes":payload,"data_offset":data_start,"file_bytes":size,"tensor_type_counts":types,"model":fields,"split_count":metadata.get("split.count",1),"fingerprint":{**before,"header_sha256":h.hexdigest()},"notes":["Metadata only; tensor weights are not loaded or hashed. Tensor bytes include alignment padding. Unknown quantization layouts are not size-validated."]}
+    return {"format":"gguf","version":version,"architecture":architecture,"name":metadata.get("general.name"),"tensor_count":n_tensors,"stored_elements":count,"tensor_bytes":payload,"data_offset":data_start,"file_bytes":size,"tensor_type_counts":types,"layer_tensor_span_bytes":layer_bytes,"non_layer_tensor_span_bytes":payload-sum(layer_bytes.values()),"model":fields,"split_count":metadata.get("split.count",1),"fingerprint":{**before,"header_sha256":h.hexdigest()},"notes":["Metadata only; tensor weights are not loaded or hashed. Tensor bytes include alignment padding. Unknown quantization layouts are not size-validated."]}

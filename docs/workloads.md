@@ -46,6 +46,8 @@ print(result)
 2: invalid request, configuration, stale plan or I/O error
 3: failed probe or execution
 
+See [calibration](calibration.md) for optional evidence-based memory prediction and [checkpoints](checkpoints.md) for resume-aware training. The `backends` command describes supported model kinds and whether optional dependencies are detected.
+
 ## Security boundary
 
 Model metadata is treated as untrusted data, not executable code. TensorBudget does not download files, execute model repository code or load pickle. Worker subprocesses are not a sandbox for hostile native libraries. The release candidate should not be described as enforcing a strict physical memory cap. On Linux it samples process RSS; on other systems memory metrics may be unavailable and verification can refuse success.
