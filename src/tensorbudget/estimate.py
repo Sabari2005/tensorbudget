@@ -1,7 +1,7 @@
 import math
 
 from .common import MIB
-from .schema import DTYPES
+from .schema import DTYPES, MLP_KINDS
 
 
 def decoder_parameters(model):
@@ -23,18 +23,28 @@ def estimate(workload, dtype, micro_batch):
     w = workload.data
     model, task, dataset = w["model"], w["task"], w["dataset"]
     size = DTYPES[dtype]
-    if model["kind"] == "numpy_mlp":
+    if model["kind"] in MLP_KINDS:
         i, h, c = model["input_dim"], model["hidden_dim"], model["classes"]
         weights = int((i*h+h+h*c+c)*size)
         samples = dataset["samples"] + dataset["validation_samples"]
         data = int(samples*(i*size+8))
-        resident = 80*MIB + data + weights
+        torch_backend = model["kind"] == "torch_mlp"
+        overhead = (512 if torch_backend else 80)*MIB
+        resident = overhead + data + weights
         activation = int(micro_batch*(i+3*h+4*c)*size)
         phase = {"load":resident+2*data+2*weights,"forward":resident+activation}
         if task["mode"] == "train":
             phase["backward"] = resident+activation+weights*3
             phase["optimizer"] = resident+3*weights
         phase["evaluation"] = resident+int(max(micro_batch, min(256,dataset["validation_samples"]))*(i+3*h+4*c)*size)
+        if torch_backend:
+            phase["load"] = max(phase["load"],overhead+data*3+weights*3)
+            phase["evaluation"] = resident+activation
+            phase["export"] = resident+2*weights
+            if task["mode"]=="train":
+                phase["forward"] += weights
+                phase["backward"] += activation
+            return {"model_bytes":weights,"data_bytes":data,"runtime_reserve_bytes":overhead,"phases":phase,"peak_bytes":max(phase.values()),"uncertainty":"uncalibrated PyTorch CPU heuristic","executability":"torch_cpu"}
         return {"model_bytes":weights,"data_bytes":data,"phases":phase,"peak_bytes":max(phase.values()),"uncertainty":"heuristic","executability":"numpy_cpu"}
     p = decoder_parameters(model)
     weights = math.ceil(p*size)

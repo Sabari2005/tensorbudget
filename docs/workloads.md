@@ -4,6 +4,8 @@
 
 `numpy_mlp` has integer input_dim, hidden_dim and classes. It is a two-layer dense classifier with tanh activation and softmax cross-entropy. It can initialize deterministic weights or accept a local NPZ file with w1, b1, w2 and b2. Inference should specify previously trained weights when evaluating a real model.
 
+`torch_mlp` uses the same dimensions and optional NPZ weights, with explicit `device: cpu` (default). It supports FP32/FP64 CPU training and inference using PyTorch autograd and SGD. CUDA requests are rejected. Install the optional torch extra and replan after runtime dependency changes. See [PyTorch CPU adapter](pytorch.md).
+
 A dataset NPZ file contains train_x and val_x with shape (samples, input_dim), plus train_y and val_y containing integer class indices. Both the declared training and validation sample counts must match the stored arrays. Unexpected keys, unsafe object arrays, invalid labels and nonfinite values are rejected. The loader limits archive-expanded storage relative to the declared dimensions.
 
 Relative input paths are resolved against the workload document's directory. Use JSON by default; YAML requires PyYAML. The schema rejects unknown fields and incompatible types.

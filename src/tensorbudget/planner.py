@@ -2,7 +2,8 @@ from dataclasses import dataclass
 
 from .common import BudgetError, GIB, digest
 from .estimate import estimate
-from .schema import Workload
+from .schema import MLP_KINDS, Workload
+from .runtime_identity import torch_runtime_identity
 
 
 def seal(plan):
@@ -49,7 +50,7 @@ class Planner:
             raise BudgetError("candidate space exceeds 128 configurations")
         for dtype in w["permitted"]["dtypes"]:
             for micro in w["permitted"]["micro_batches"]:
-                active = task["effective_batch"] if model["kind"]=="numpy_mlp" else task["batch"]
+                active = task["effective_batch"] if model["kind"] in MLP_KINDS else task["batch"]
                 if micro>active or active%micro:
                     continue
                 e=estimate(workload,dtype,micro)
@@ -64,7 +65,7 @@ class Planner:
                 elif model["kind"]=="dense_decoder":
                     status="UNCERTAIN"
                     reason="architecture estimate only; no decoder executor in this release"
-                elif model["kind"]=="numpy_mlp" and task["mode"]=="train" and micro!=active:
+                elif model["kind"] in MLP_KINDS and task["mode"]=="train" and micro!=active:
                     reason="gradient accumulation preserves effective batch; floating point order may differ"
                 candidates.append({"id":f"{dtype}-mb{micro}","dtype":dtype,"micro_batch":micro,"accumulation_steps":active//micro,"estimate":e,"status":status,"reason":reason})
         for c in candidates:
@@ -79,4 +80,5 @@ class Planner:
         candidates.sort(key=lambda c:(order[c["status"]],w["permitted"]["dtypes"].index(c["dtype"]),-c["micro_batch"],c["estimate"]["peak_bytes"]))
         selected=next((c["id"] for c in candidates if c["status"]=="ESTIMATED"),None)
         status="ESTIMATED" if selected else ("UNCERTAIN" if any(c["status"]=="UNCERTAIN" for c in candidates) else "INFEASIBLE")
-        return Plan(seal({"schema_version":1,"workload":w,"profile":self.profile.to_dict(),"hardware_fingerprint":self.profile.fingerprint(),"effective_budget_bytes":limit,"headroom_bytes":headroom,"status":status,"selected":selected,"candidates":candidates,"observations":[]}))
+        runtime = {"runtime_identity":torch_runtime_identity()} if model["kind"]=="torch_mlp" else {}
+        return Plan(seal({**runtime,"schema_version":1,"workload":w,"profile":self.profile.to_dict(),"hardware_fingerprint":self.profile.fingerprint(),"effective_budget_bytes":limit,"headroom_bytes":headroom,"status":status,"selected":selected,"candidates":candidates,"observations":[]}))

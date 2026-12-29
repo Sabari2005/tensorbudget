@@ -10,7 +10,7 @@ from pathlib import Path
 from .common import BudgetError, integer, number, read_document, write_document
 from .hardware import DeviceProfile
 from .planner import Planner, seal, validate_plan
-from .schema import Workload
+from .schema import MLP_KINDS, Workload
 
 
 def _file_digest(path):
@@ -43,7 +43,7 @@ def _rss(pid):
         return None
 
 
-def _run_worker(work, candidate, probe, timeout, limit, artifact=None):
+def _run_worker(work, candidate, probe, timeout, limit, artifact=None, expected_fingerprints=None):
     with tempfile.TemporaryDirectory(prefix="tensorbudget-") as directory:
         root=Path(directory)
         request=root/"request.json"
@@ -91,6 +91,8 @@ def _run_worker(work, candidate, probe, timeout, limit, artifact=None):
                 result["reason"]="measured peak exceeded budget"
             elif proc.returncode!=0:
                 result["status"]="WORKER_FAILED"
+        if result["status"]=="PASSED" and expected_fingerprints is not None and _input_fingerprints(work)!=expected_fingerprints:
+            raise BudgetError("input artifacts changed during execution")
         if result.get("artifact") and result["status"]=="PASSED":
             if artifact is not None:
                 destination=Path(artifact)
@@ -121,7 +123,10 @@ def _fresh(plan):
     profile=DeviceProfile.detect()
     if plan["hardware_fingerprint"]!=profile.fingerprint():
         raise BudgetError("hardware profile changed; generate a new plan")
-    return Planner(profile).plan(Workload.parse(plan["workload"])).data
+    fresh = Planner(profile).plan(Workload.parse(plan["workload"])).data
+    if fresh.get("runtime_identity") != plan.get("runtime_identity"):
+        raise BudgetError("runtime environment changed; generate a new plan")
+    return fresh
 
 
 def probe(plan, max_candidates=3, max_seconds=None):
@@ -129,8 +134,10 @@ def probe(plan, max_candidates=3, max_seconds=None):
     if max_seconds is not None:
         max_seconds=number(max_seconds,"max_seconds",0.1,3600)
     fresh=_fresh(plan)
-    if fresh["workload"]["model"]["kind"]!="numpy_mlp":
+    if fresh["workload"]["model"]["kind"] not in MLP_KINDS:
         raise BudgetError("decoder workloads are estimate-only")
+    if fresh["workload"]["model"]["kind"]=="torch_mlp" and not fresh["runtime_identity"]["torch"]:
+        raise BudgetError("PyTorch is not installed; install tensorbudget[torch] and plan again")
     budget=fresh["workload"]["budget"]["probe_seconds"]
     if max_seconds is not None:
         budget=min(budget,max_seconds)
@@ -171,7 +178,7 @@ def run(plan, artifact=None):
     if artifact and Path(artifact).exists():
         raise BudgetError("artifact already exists; choose a new output")
     limit=fresh["effective_budget_bytes"]-fresh["headroom_bytes"]
-    result=_run_worker(plan["workload"],candidate,False,plan["workload"]["budget"]["run_seconds"],limit,artifact)
+    result=_run_worker(plan["workload"],candidate,False,plan["workload"]["budget"]["run_seconds"],limit,artifact,expected_fingerprints=fingerprints)
     if _input_fingerprints(plan["workload"])!=fingerprints:
         raise BudgetError("input artifacts changed during execution")
     return {"schema_version":1,"status":"RUN_COMPLETED" if result["status"]=="PASSED" else "RUN_FAILED","plan_digest":plan["digest"],"candidate_id":selected,"result":result}

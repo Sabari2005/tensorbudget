@@ -3,6 +3,8 @@ from pathlib import Path
 
 from .common import BudgetError, GIB, choice, expect_keys, integer, mapping, number, read_document
 
+MLP_KINDS = ("numpy_mlp", "torch_mlp")
+
 DTYPES = {"fp32": 4, "fp64": 8, "fp16": 2, "bf16": 2, "int8": 1, "int4": 0.5}
 
 
@@ -34,10 +36,12 @@ class Workload:
         if type(raw["schema_version"]) is not int or raw["schema_version"] != 1:
             raise BudgetError("only schema_version 1 is supported")
         model = mapping(raw["model"], "model")
-        kind = choice(model.get("kind"), ("numpy_mlp", "dense_decoder"), "model.kind")
-        if kind == "numpy_mlp":
+        kind = choice(model.get("kind"), (*MLP_KINDS, "dense_decoder"), "model.kind")
+        if kind in MLP_KINDS:
             keys = {"kind", "input_dim", "hidden_dim", "classes"}
-            expect_keys(model, keys, keys|{"weights"}, "model")
+            expect_keys(model, keys, keys|{"weights"}|({"device"} if kind=="torch_mlp" else set()), "model")
+            if kind=="torch_mlp":
+                model = {**model,"device":choice(model.get("device","cpu"),("cpu",),"model.device (CUDA execution is not implemented)")}
             if "weights" in model and (not isinstance(model["weights"],str) or not model["weights"]):
                 raise BudgetError("model.weights must be a nonempty path")
             model = {**model, **{k: integer(model[k], f"model.{k}", 2, 65536) for k in keys-{"kind"}}}
@@ -54,7 +58,7 @@ class Workload:
                 integer(model["parameter_count"], "parameter_count", maximum=10**15)
         task = mapping(raw["task"], "task")
         mode = choice(task.get("mode"), ("inference", "train"), "task.mode")
-        if kind == "numpy_mlp":
+        if kind in MLP_KINDS:
             allowed = {"mode", "effective_batch", "steps", "learning_rate", "seed"}
             expect_keys(task, {"mode"}, allowed, "task")
             task = {"mode":mode, "effective_batch":integer(task.get("effective_batch", 16), "effective_batch", 1, 4096), "steps":integer(task.get("steps", 20), "steps", 1, 100000), "learning_rate":number(task.get("learning_rate", 0.05), "learning_rate", 1e-12, 10), "seed":integer(task.get("seed",42), "seed", 0, 2**32-1)}
@@ -81,16 +85,16 @@ class Workload:
         dataset = {"samples":integer(dataset.get("samples",256), "samples",2,1000000), "validation_samples":integer(dataset.get("validation_samples",128),"validation_samples",2,1000000), **({"path":dataset["path"]} if "path" in dataset else {})}
         if "path" in dataset and (not isinstance(dataset["path"],str) or not dataset["path"]):
             raise BudgetError("dataset.path must be a nonempty string")
-        if kind == "numpy_mlp" and task["effective_batch"] > dataset["samples"]:
+        if kind in MLP_KINDS and task["effective_batch"] > dataset["samples"]:
             raise BudgetError("effective_batch exceeds training samples")
         permitted = mapping(raw.get("permitted",{}), "permitted")
         expect_keys(permitted, set(), {"dtypes","micro_batches"}, "permitted")
-        dtypes = permitted.get("dtypes", ["fp32"] if kind=="numpy_mlp" else [task["dtype"]])
+        dtypes = permitted.get("dtypes", ["fp32"] if kind in MLP_KINDS else [task["dtype"]])
         if not isinstance(dtypes,list) or not dtypes:
             raise BudgetError("permitted.dtypes must be a nonempty list")
         for dtype in dtypes:
-            choice(dtype, ("fp32","fp64") if kind=="numpy_mlp" else tuple(DTYPES), "permitted.dtype")
-        batches = permitted.get("micro_batches",[1,2,4,8,16] if kind=="numpy_mlp" else [task["batch"]])
+            choice(dtype, ("fp32","fp64") if kind in MLP_KINDS else tuple(DTYPES), "permitted.dtype")
+        batches = permitted.get("micro_batches",[1,2,4,8,16] if kind in MLP_KINDS else [task["batch"]])
         if not isinstance(batches,list) or not batches:
             raise BudgetError("permitted.micro_batches must be a nonempty list")
         batches = sorted(set(integer(b,"micro_batch",1,100000) for b in batches))
