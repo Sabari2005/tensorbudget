@@ -6,6 +6,7 @@ from . import __version__
 from .common import BudgetError, integer, number, read_document, write_document
 from .execution import probe, run
 from .hardware import DeviceProfile
+from .gguf_runtime import fit_gguf, probe_gguf
 from .inspect import inspect_model
 from .planner import Planner
 from .schema import Workload
@@ -39,12 +40,31 @@ def parser():
     execute.add_argument("--plan",required=True)
     execute.add_argument("--out")
     execute.add_argument("--artifact")
+    fit=commands.add_parser("fit")
+    fit.add_argument("--model",required=True)
+    fit.add_argument("--prompt-tokens",type=int,required=True)
+    fit.add_argument("--generation-tokens",type=int,default=128)
+    fit.add_argument("--host-gib",type=float,required=True)
+    fit.add_argument("--out")
+    gguf=commands.add_parser("probe-gguf")
+    gguf.add_argument("--plan",required=True)
+    gguf.add_argument("--llama-bench",default="llama-bench")
+    gguf.add_argument("--max-seconds",type=float,default=60)
+    gguf.add_argument("--out",required=True)
     return p
 
 
 def main(argv=None):
     args=parser().parse_args(argv)
     try:
+        if args.command=="fit":
+            result=fit_gguf(args.model,args.prompt_tokens,args.generation_tokens,args.host_gib)
+            _emit(result,args.out)
+            return 0 if result["status"]=="ESTIMATED" else 1
+        if args.command=="probe-gguf":
+            result=probe_gguf(read_document(args.plan),args.llama_bench,args.max_seconds)
+            _emit(result,args.out)
+            return 0 if result["status"]=="PROBE_PASSED" else 3
         if args.command=="doctor":
             _emit(DeviceProfile.detect().to_dict(),args.out)
             return 0

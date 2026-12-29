@@ -4,7 +4,7 @@
 
 TensorBudget is a local-first resource planning and verification toolkit. It models the cost of a workload, evaluates supported execution configurations, runs bounded calibration probes, and records evidence in a portable plan before the full workload is launched.
 
-Version 0.1.0 is an early CPU-first release candidate, not a general-purpose model runtime. It implements a complete planning and execution path for a small NumPy neural classifier and analytical estimates for conventional dense decoder transformers.
+TensorBudget is an early CPU-first toolkit, not a general-purpose model runtime. The development branch includes a complete NumPy classifier workflow, analytical decoder estimates, and a GGUF inference planning and synthetic runtime probe path.
 
 ## Why TensorBudget?
 
@@ -33,7 +33,7 @@ python -m pip install .
 tensorbudget estimate --workload examples/decoder-estimate.json
 ```
 
-The decoder estimate is intentionally marked uncertain because v0.1.0 does not yet execute decoder models.
+The generic decoder estimate is intentionally marked uncertain. For local GGUF models, use the separate llama.cpp CPU verification workflow described below.
 
 ## What works today
 
@@ -42,29 +42,44 @@ The decoder estimate is intentionally marked uncertain because v0.1.0 does not y
 | Host RAM and CPU discovery | Implemented; Linux cgroup v2 limits when visible |
 | NVIDIA GPU inventory | Optional nvidia-smi detection; no execution |
 | Dense decoder memory/KV estimation | Analytical, unvalidated on real decoder runtimes |
-| Safetensors metadata | Header-only inspection; no weight deserialization |
+| Safetensors and GGUF metadata | Header-only inspection; no weight deserialization |
+| GGUF CPU inference | Resource estimation and bounded combined prompt/generation probe with llama-bench |
 | NumPy MLP inference and training | CPU, FP32/FP64, synthetic or local NPZ datasets |
 | Gradient accumulation | Preserves logical effective batch for supported MLP |
 | Planning | Strict resource constraints, deterministic candidate ordering, per-dtype Pareto annotations |
 | Verification | Bounded worker, empirical RSS observation, timeout |
 | Execution | Requires probe-passed plan and rechecks resource/input fingerprints |
 | Training artifact | Local NPZ model weight export |
-| Checkpoint recovery / GPU training / LLM execution | Planned, not implemented |
+| Checkpoint recovery / GPU training / general LLM serving | Planned, not implemented |
 
 ## Interfaces
 
 | Command | Purpose |
 |---|---|
 | `doctor` | Inventory CPU and memory, including effective visible limits |
-| `inspect PATH` | Inspect local model metadata or safetensors header |
+| `inspect PATH` | Inspect local model metadata, safetensors or GGUF headers |
 | `estimate --workload FILE` | Produce an analytical plan |
 | `plan --workload FILE --out PLAN` | Save a resource-bounded execution proposal |
 | `probe --plan PLAN --out VERIFIED` | Test supported candidates in bounded subprocesses |
 | `run --plan VERIFIED --artifact MODEL` | Run a successfully probed workload |
+| `fit --model FILE --prompt-tokens N --host-gib G` | Estimate local GGUF CPU inference fit |
+| `probe-gguf --plan PLAN --llama-bench PATH --out RESULT` | Measure a combined CPU decoder benchmark |
 
 Commands output JSON, including the candidate's phase-by-phase resource estimate, evidence status, observed memory and timing. File paths are local. The core package does not import NumPy or GPU libraries until an execution worker is launched.
 
 For YAML configurations, install the optional `yaml` extra.
+
+## Local GGUF inference (development)
+
+Install a trusted llama.cpp build containing `llama-bench` separately.
+
+```bash
+tensorbudget inspect model.gguf
+tensorbudget fit --model model.gguf --prompt-tokens 512 --generation-tokens 128 --host-gib 4 --out artifacts/gguf-plan.json
+tensorbudget probe-gguf --plan artifacts/gguf-plan.json --llama-bench llama-bench --out artifacts/gguf-probe.json
+```
+
+The CPU planner uses file storage, model attention metadata, F16 KV cache estimates, and a runtime reserve. A valid estimate is distinct from a measured combined prompt/generation probe. See the [GGUF guide](docs/gguf.md) and [measured smoke evidence](benchmarks/gguf-smoke-results.json).
 
 ## Workload specification
 
@@ -102,11 +117,11 @@ The core tests validate schemas, memory formulas, budget constraints, metadata p
 
 ## Limitations
 
-TensorBudget's current estimator is conservative and heuristic; its intervals are not calibrated probabilities. The process RSS monitor is sampled, not a hard OS-level memory limiter; an allocation can exceed a budget between samples. A short probe cannot guarantee that a complete run succeeds. Plans are integrity-checked with SHA-256, not cryptographically authenticated. GPU execution, distributed training, checkpoint resume, GGUF execution and calibrated decoder memory predictions are future work.
+TensorBudget's current estimator is conservative and heuristic; its intervals are not calibrated probabilities. The process RSS monitor is sampled, not a hard OS-level memory limiter; an allocation can exceed a budget between samples. A short probe cannot guarantee that a complete run succeeds. Plans are integrity-checked with SHA-256, not cryptographically authenticated. GPU execution, distributed training, checkpoint resume, generalized decoder serving and calibrated decoder memory predictions are future work. The GGUF probe is a short CPU benchmark, not a production inference guarantee.
 
 ## Roadmap
 
-- v0.2: real PyTorch/CUDA and llama.cpp integrations, phase-aware profiling, empirical calibration.
+- v0.2: GGUF CPU planning and llama.cpp probing (development); real PyTorch/CUDA integration, phase-aware profiling and empirical calibration (planned).
 - v0.3: transactional checkpoint recovery and stronger training-equivalence validation.
 - v0.4: MLX, additional platform support and adapter SDK.
 - v0.5+: multi-device planning and resource-constrained benchmark expansion.

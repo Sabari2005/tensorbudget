@@ -52,11 +52,14 @@ def safetensors_metadata(path):
 
 def inspect_model(path):
     path = Path(path)
+    if path.is_file() and path.suffix.lower() == ".gguf":
+        from .gguf import inspect_gguf
+        return inspect_gguf(path)
     if path.is_file() and path.suffix == ".safetensors":
         return safetensors_metadata(path)
     config = path/"config.json" if path.is_dir() else path
     if config.suffix != ".json":
-        raise BudgetError("supported metadata: config.json or .safetensors")
+        raise BudgetError("supported metadata: config.json, .safetensors or .gguf")
     if config.stat().st_size > 8*MIB:
         raise BudgetError("model config too large")
     raw = json.loads(config.read_text())
