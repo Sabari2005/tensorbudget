@@ -1,0 +1,77 @@
+{
+  "architecture": "x86_64",
+  "cpu_model": "Intel Xeon Processor (Cascadelake)",
+  "effective_cpu_cores": 6.0,
+  "limitations": "Tiny synthetic model; one repetition per workload, CPU only. Not an LLM serving performance claim.",
+  "model_name": "stories260K.gguf",
+  "model_sha256": "047bf46455a544931cff6fef14d7910154c56afbc23ab1c5e56a72e69912c04b",
+  "platform": "Linux",
+  "records": [
+    {
+      "actual": {
+        "benchmark": {
+          "build_commit": "4855beff5",
+          "build_number": 13799,
+          "combined_tokens_per_second": 20.821133,
+          "generation_tokens": 8,
+          "prompt_tokens": 32
+        },
+        "budget_bytes": 1073741824,
+        "elapsed_seconds": 2.433620558997063,
+        "memory_measurement": "child_peak_rss",
+        "peak_rss_bytes": 21102592,
+        "status": "PROBE_PASSED"
+      },
+      "estimate": {
+        "kv_cache_bytes": 163840,
+        "model_file_bytes": 1185376,
+        "runtime_reserve_bytes": 268435456,
+        "total_bytes": 269784672
+      },
+      "execution": {
+        "backend": "llama-bench",
+        "batch_size": 32,
+        "gpu_layers": 0,
+        "threads": 6
+      },
+      "request": {
+        "generation_tokens": 8,
+        "host_gib": 1.0,
+        "prompt_tokens": 32
+      }
+    },
+    {
+      "actual": {
+        "benchmark": {
+          "build_commit": "4855beff5",
+          "build_number": 13799,
+          "combined_tokens_per_second": 22.325081,
+          "generation_tokens": 16,
+          "prompt_tokens": 64
+        },
+        "budget_bytes": 1073741824,
+        "elapsed_seconds": 4.09178886600057,
+        "memory_measurement": "child_peak_rss",
+        "peak_rss_bytes": 21102592,
+        "status": "PROBE_PASSED"
+      },
+      "estimate": {
+        "kv_cache_bytes": 163840,
+        "model_file_bytes": 1185376,
+        "runtime_reserve_bytes": 268435456,
+        "total_bytes": 269784672
+      },
+      "execution": {
+        "backend": "llama-bench",
+        "batch_size": 64,
+        "gpu_layers": 0,
+        "threads": 6
+      },
+      "request": {
+        "generation_tokens": 16,
+        "host_gib": 1.0,
+        "prompt_tokens": 64
+      }
+    }
+  ]
+}

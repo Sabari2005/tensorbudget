@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased (0.2.0.dev0)
+
+- Bounded metadata-only GGUF v2/v3 inspection, selected tensor storage validation and header fingerprints.
+- CPU inference planning with F16 KV cache estimates, effective memory constraints and explicit context rejection.
+- Combined llama.cpp prompt/generation probes with child peak RSS evidence on Linux/macOS, timeout and bounded output monitoring.
+- Reproducible tiny-model runtime smoke benchmark and malformed-input regression tests.
+
 ## 0.1.0 — initial release candidate
 
 - Hardware inventory and visible cgroup-aware memory budgeting.
