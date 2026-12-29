@@ -13,3 +13,5 @@ python benchmarks/optimizer-smoke.py --out optimizer-smoke-results.json
 It resumes five committed FP64 updates through step twelve after a physical microbatch change from 1 to 16, and compares every final parameter with an uninterrupted run. Momentum SGD and AdamW are evaluated independently on NumPy and PyTorch CPU.
 
 Run the external adapter example with `python benchmarks/adapter-smoke.py --out adapter-smoke-results.json`. It verifies candidate selection and loss improvement on CPU, with independent process RSS observations.
+
+Compare actual short-probe selection policies with `python benchmarks/selection-smoke.py --out selection-smoke-results.json`. The output includes all passing measurements and the selected candidate's completed full run, not a universal speed ranking.

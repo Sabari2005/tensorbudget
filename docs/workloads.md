@@ -26,7 +26,7 @@ Task fields for dense decoders include mode, context_length, batch, dtype, cache
 - RUN_COMPLETED: full supported workload completed within recorded checks.
 - RUN_FAILED: worker failed, exceeded a monitored budget or timed out.
 
-Candidate identifiers are deterministic for identical parameters. A checksum detects accidental plan modifications. Verification is tied to a hardware fingerprint and input file digests. Replan if the hardware configuration changes; reprobe if input artifacts change.
+The default probe chooses the first passing candidate. [Measured selection policies](selection.md) optionally rank candidates by observed elapsed time or peak RSS while preserving dtype preference. Candidate identifiers are deterministic for identical parameters. A checksum detects accidental plan modifications. Verification is tied to a hardware fingerprint and input file digests. Replan if the hardware configuration changes; reprobe if input artifacts change.
 
 ## Python API
 
