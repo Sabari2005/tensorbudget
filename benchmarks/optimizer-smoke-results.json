@@ -1,0 +1,107 @@
+{
+  "hardware": {
+    "accelerators": [],
+    "architecture": "x86_64",
+    "available_bytes": 15704752128,
+    "cgroup_available_bytes": null,
+    "cgroup_limit_bytes": null,
+    "cpu_model": "Intel Xeon Processor (Cascadelake)",
+    "effective_available_bytes": 15704752128,
+    "effective_cores": 6.0,
+    "installed_bytes": 16769335296,
+    "logical_cores": 6,
+    "os": "Linux"
+  },
+  "limitations": "Small FP64 CPU MLP workloads; no cross-backend checkpoint migration or accelerator claim.",
+  "python": "3.12.3",
+  "records": [
+    {
+      "backend": "numpy_mlp",
+      "checkpoint_bytes": 14357,
+      "checkpoint_schema": 2,
+      "checkpoint_step": 5,
+      "equivalence_passed": true,
+      "initial_microbatch": 1,
+      "max_absolute_parameter_difference": 0.0,
+      "new_updates": 7,
+      "numpy_version": "1.26.4",
+      "optimizer": {
+        "kind": "sgd",
+        "momentum": 0.85
+      },
+      "optimizer_tensors": 4,
+      "resumed_from_step": 5,
+      "resumed_microbatch": 16,
+      "run_peak_rss_bytes": 37826560,
+      "total_updates": 12
+    },
+    {
+      "backend": "numpy_mlp",
+      "checkpoint_bytes": 21081,
+      "checkpoint_schema": 2,
+      "checkpoint_step": 5,
+      "equivalence_passed": true,
+      "initial_microbatch": 1,
+      "max_absolute_parameter_difference": 0.0,
+      "new_updates": 7,
+      "numpy_version": "1.26.4",
+      "optimizer": {
+        "beta1": 0.9,
+        "beta2": 0.999,
+        "epsilon": 1e-08,
+        "kind": "adamw",
+        "weight_decay": 0.03
+      },
+      "optimizer_tensors": 8,
+      "resumed_from_step": 5,
+      "resumed_microbatch": 16,
+      "run_peak_rss_bytes": 37826560,
+      "total_updates": 12
+    },
+    {
+      "backend": "torch_mlp",
+      "checkpoint_bytes": 14378,
+      "checkpoint_schema": 2,
+      "checkpoint_step": 5,
+      "equivalence_passed": true,
+      "initial_microbatch": 1,
+      "max_absolute_parameter_difference": 5.551115123125783e-17,
+      "new_updates": 7,
+      "numpy_version": "1.26.4",
+      "optimizer": {
+        "kind": "sgd",
+        "momentum": 0.85
+      },
+      "optimizer_tensors": 4,
+      "resumed_from_step": 5,
+      "resumed_microbatch": 16,
+      "run_peak_rss_bytes": 300568576,
+      "torch_version": "2.7.1+cpu",
+      "total_updates": 12
+    },
+    {
+      "backend": "torch_mlp",
+      "checkpoint_bytes": 21102,
+      "checkpoint_schema": 2,
+      "checkpoint_step": 5,
+      "equivalence_passed": true,
+      "initial_microbatch": 1,
+      "max_absolute_parameter_difference": 5.551115123125783e-17,
+      "new_updates": 7,
+      "numpy_version": "1.26.4",
+      "optimizer": {
+        "beta1": 0.9,
+        "beta2": 0.999,
+        "epsilon": 1e-08,
+        "kind": "adamw",
+        "weight_decay": 0.03
+      },
+      "optimizer_tensors": 8,
+      "resumed_from_step": 5,
+      "resumed_microbatch": 16,
+      "run_peak_rss_bytes": 301346816,
+      "torch_version": "2.7.1+cpu",
+      "total_updates": 12
+    }
+  ]
+}
