@@ -1,5 +1,6 @@
 import copy
 import importlib.util
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -83,3 +84,20 @@ class MlxIntegrationTests(unittest.TestCase):
             with np.load(actual) as a,np.load(reference) as b:
                 for k in a.files:
                     np.testing.assert_allclose(a[k],b[k],atol=2e-5,rtol=2e-5)
+
+
+@unittest.skipUnless(os.environ.get("TENSORBUDGET_METAL_TESTS")=="1","explicit Apple Metal hardware test")
+class MetalHardwareTests(unittest.TestCase):
+    def test_native_metal_training(self):
+        import mlx.core as mx
+        profile=DeviceProfile.detect()
+        self.assertEqual((profile.os,profile.architecture),("Darwin","arm64"))
+        self.assertTrue(mx.is_available(mx.gpu))
+        w=spec(4)
+        w["model"]["device"]="metal"
+        plan=verified(w)
+        self.assertEqual(plan["status"],"PROBE_PASSED",plan)
+        report=run(plan)
+        self.assertEqual(report["status"],"RUN_COMPLETED",report)
+        self.assertEqual(report["result"]["backend"],"mlx_metal")
+        self.assertGreater(report["result"]["mlx_peak_memory_bytes"],0)

@@ -67,8 +67,8 @@ class Planner:
                 if micro>active or active%micro:
                     continue
                 e=estimate(workload,dtype,micro)
-                if self.calibration is not None and model["kind"] in MLP_KINDS and not cuda and not mlx:
-                    e["calibration"] = estimate_calibrated(self.calibration,w,dtype,micro,e["peak_bytes"],hardware_fingerprint,runtime_identity)
+                if self.calibration is not None and model["kind"] in MLP_KINDS and not cuda and (not mlx or model["device"]=="cpu"):
+                    e["calibration"] = estimate_calibrated(self.calibration,w,dtype,micro,e["peak_bytes"],hardware_fingerprint,runtime_identity,e.get("mlx_peak_bytes") if mlx else None)
                 admission = e.get("calibration",{}).get("admission_peak_bytes",e["peak_bytes"])
                 reason="analytical estimate within budget; probe required"
                 status="ESTIMATED"
@@ -80,8 +80,8 @@ class Planner:
                     reason="effective available memory is unknown"
                 elif mlx and model["device"]=="metal" and (self.profile.os!="Darwin" or self.profile.architecture!="arm64"):
                     status,reason="UNCERTAIN","Metal requires native Apple Silicon"
-                elif mlx and e["mlx_peak_bytes"]>mlx_limit:
-                    status,reason="INFEASIBLE","estimated MLX allocator peak exceeds unified memory allowance"
+                elif mlx and e.get("calibration",{}).get("allocator",{}).get("admission_peak_bytes",e["mlx_peak_bytes"])>mlx_limit:
+                    status,reason="INFEASIBLE","MLX allocator admission peak exceeds unified memory allowance"
                 elif cuda and gpu is None:
                     status,reason="UNCERTAIN","requested physical GPU UUID/free memory unavailable"
                 elif cuda and e["gpu_peak_bytes"]>gpu_limit:

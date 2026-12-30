@@ -1,0 +1,36 @@
+{
+  "allocator_calibration": {
+    "admission_peak_bytes": 55584,
+    "empirical_guard_bytes": 42902,
+    "group_id": "66e18a38670f73f8b0d7df3761011ab3033f10cc3fd0cac604dec785f5ba801a",
+    "holdout_covered": 2,
+    "holdout_shapes": 2,
+    "note": "empirical guard is not a probabilistic bound; a passing local probe is still required",
+    "predicted_peak_bytes": 35221,
+    "status": "MATCHED"
+  },
+  "analytical_allocator_peak_bytes": 55584,
+  "analytical_host_peak_bytes": 403736000,
+  "committed_updates": 6,
+  "host_calibration": {
+    "admission_peak_bytes": 403736000,
+    "empirical_guard_bytes": 57158584,
+    "group_id": "66e18a38670f73f8b0d7df3761011ab3033f10cc3fd0cac604dec785f5ba801a",
+    "holdout_covered": 2,
+    "holdout_shapes": 2,
+    "note": "empirical guard is not a probabilistic bound; a passing local probe is still required",
+    "predicted_peak_bytes": 49537234,
+    "status": "MATCHED"
+  },
+  "limitations": "One additional synthetic CPU shape; guards do not replace a local probe or imply physical memory bounds.",
+  "observed_allocator_peak_bytes": 35888,
+  "observed_host_rss_bytes": 49635328,
+  "runtime": {
+    "backend": "mlx_cpu",
+    "implementation": "cpython",
+    "mlx": "0.33.0",
+    "numpy": "2.6.0",
+    "python": "3.12.3"
+  },
+  "status": "RUN_COMPLETED"
+}

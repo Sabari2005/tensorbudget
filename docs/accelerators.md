@@ -35,7 +35,7 @@ tensorbudget run --plan mlx-verified.json --checkpoint mlx-state.npz --out mlx-r
 
 The native backend supports FP32 MLP training/inference, SGD, momentum SGD, AdamW, microbatch gradient accumulation, local data and numeric checkpoints. Set `model.device: metal` explicitly on Apple Silicon to request Metal. The MLX allocator allowance `budget.mlx_gib` is bounded by the effective host budget; unified memory is not a separate additive GPU budget. Host RSS and MLX allocation peaks are both checked. MLX lazily evaluates forward and backward together, so phase measurements identify the combined phase.
 
-Linux MLX CPU behavior is exercised by actual runtime tests. No Metal GPU results are asserted without an Apple Silicon execution. MLX checkpoint migration supports FP32 CPU runtimes and requires a new target probe.
+Linux MLX CPU behavior is exercised by actual runtime tests. [Dual memory calibration](calibration.md#mlx-cpu-allocator-calibration) independently fits the host RSS and MLX allocator observations. No Metal GPU results are asserted without an Apple Silicon execution. MLX checkpoint migration supports FP32 CPU runtimes and requires a new target probe. On an Apple Silicon Mac, opt into the physical Metal training test with `TENSORBUDGET_METAL_TESTS=1 python -m unittest discover -s tests -p test_mlx.py -v`. The test requires native Metal and refuses CPU substitution.
 
 ## GGUF NVIDIA offload probe (experimental)
 

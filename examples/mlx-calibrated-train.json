@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "model": {
+    "kind": "mlx_mlp",
+    "device": "cpu",
+    "input_dim": 16,
+    "hidden_dim": 40,
+    "classes": 4
+  },
+  "task": {
+    "mode": "train",
+    "effective_batch": 16,
+    "steps": 6,
+    "learning_rate": 0.15,
+    "seed": 42
+  },
+  "dataset": {
+    "samples": 160,
+    "validation_samples": 128
+  },
+  "permitted": {
+    "dtypes": [
+      "fp32"
+    ],
+    "micro_batches": [
+      8
+    ]
+  },
+  "budget": {
+    "host_gib": 1.5,
+    "headroom_gib": 0.125,
+    "probe_seconds": 60,
+    "run_seconds": 120,
+    "mlx_gib": 0.5
+  }
+}
