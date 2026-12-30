@@ -1,0 +1,80 @@
+{
+  "hardware": {
+    "accelerators": [],
+    "architecture": "x86_64",
+    "available_bytes": 15942651904,
+    "cgroup_available_bytes": null,
+    "cgroup_limit_bytes": null,
+    "cpu_model": "Intel Xeon Processor (Cascadelake)",
+    "effective_available_bytes": 15942651904,
+    "effective_cores": 6.0,
+    "installed_bytes": 16769331200,
+    "logical_cores": 6,
+    "os": "Linux"
+  },
+  "limitations": "Small CPU FP32/FP64 MLP; no CUDA or Metal verification.",
+  "records": [
+    {
+      "checkpoint_step": 5,
+      "dtype": "fp64",
+      "max_absolute_parameter_difference": 2.220446049250313e-16,
+      "new_updates": 7,
+      "source": {
+        "backend": "numpy_cpu",
+        "implementation": "cpython",
+        "numpy": "1.26.4",
+        "python": "3.12.3"
+      },
+      "target": {
+        "backend": "torch_cpu",
+        "implementation": "cpython",
+        "numpy": "1.26.4",
+        "python": "3.12.3",
+        "torch": "2.7.1+cpu"
+      },
+      "tolerance": 1e-10,
+      "total_updates": 12,
+      "uninterrupted_validation": {
+        "accuracy": 0.71875,
+        "loss": 0.8917959661380245,
+        "samples": 64
+      },
+      "validation": {
+        "accuracy": 0.71875,
+        "loss": 0.8917959661380244,
+        "samples": 64
+      }
+    },
+    {
+      "checkpoint_step": 5,
+      "dtype": "fp64",
+      "max_absolute_parameter_difference": 2.220446049250313e-16,
+      "new_updates": 7,
+      "source": {
+        "backend": "torch_cpu",
+        "implementation": "cpython",
+        "numpy": "1.26.4",
+        "python": "3.12.3",
+        "torch": "2.7.1+cpu"
+      },
+      "target": {
+        "backend": "numpy_cpu",
+        "implementation": "cpython",
+        "numpy": "1.26.4",
+        "python": "3.12.3"
+      },
+      "tolerance": 1e-10,
+      "total_updates": 12,
+      "uninterrupted_validation": {
+        "accuracy": 0.71875,
+        "loss": 0.8917959661380241,
+        "samples": 64
+      },
+      "validation": {
+        "accuracy": 0.71875,
+        "loss": 0.8917959661380241,
+        "samples": 64
+      }
+    }
+  ]
+}

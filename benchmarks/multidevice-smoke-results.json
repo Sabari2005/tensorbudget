@@ -1,0 +1,77 @@
+{
+  "active_devices": 2,
+  "architecture": "llama",
+  "devices": [
+    {
+      "budget_bytes": 537515157,
+      "index": null,
+      "kind": "hypothetical"
+    },
+    {
+      "budget_bytes": 537515157,
+      "index": null,
+      "kind": "hypothetical"
+    }
+  ],
+  "gpu_layers": 5,
+  "host_budget_bytes": 1073741824,
+  "host_kv_bytes": 0,
+  "host_layers": 0,
+  "host_load_envelope_bytes": 269784672,
+  "host_steady_state_bytes": 268712032,
+  "limitations": "Real GGUF header; hypothetical GPU budgets, no accelerator runtime.",
+  "model_file": "stories260K.gguf",
+  "model_fingerprint": {
+    "file_bytes": 1185376,
+    "header_sha256": "572e97c0e4a9b6331bb9d567ac1f877c5dd5b7b8e5a3030ad670b0608c3d3c74",
+    "mtime_ns": 1798547050593667903
+  },
+  "notes": [
+    "Analytical contiguous suffix-block assignment; no multi-GPU runtime is launched.",
+    "Non-block tensors/output head remain on host; F16 KV is distributed uniformly by block count.",
+    "Per-active-GPU runtime reserve is 512 MiB and host reserve is 256 MiB. Host staging assumes the full file and KV cache may be resident.",
+    "No P2P topology, communication overhead, tensor parallelism or allocator fragmentation measurement is included."
+  ],
+  "placement": [
+    {
+      "budget_bytes": 537515157,
+      "device_slot": 1,
+      "estimated_bytes": 537299968,
+      "first_layer": 0,
+      "gpu_index": null,
+      "kv_bytes": 65536,
+      "last_layer_exclusive": 2,
+      "layer_count": 2,
+      "weight_span_bytes": 363520
+    },
+    {
+      "budget_bytes": 537515157,
+      "device_slot": 0,
+      "estimated_bytes": 537514496,
+      "first_layer": 2,
+      "gpu_index": null,
+      "kv_bytes": 98304,
+      "last_layer_exclusive": 5,
+      "layer_count": 3,
+      "weight_span_bytes": 545280
+    }
+  ],
+  "profile_fingerprint": "c7716f6026d3d270f794de3ef2565f60110a139d6290f679da2b6eb5acd451c9",
+  "reason": "maximum suffix coverage under modeled budgets, minimizing active devices on ties",
+  "request": {
+    "generation_tokens": 8,
+    "gpus": [
+      {
+        "gib": 0.5006
+      },
+      {
+        "gib": 0.5006
+      }
+    ],
+    "host_gib": 1,
+    "prompt_tokens": 32
+  },
+  "schema": "tensorbudget.gguf-multi-offload.v1",
+  "search_states": 4,
+  "status": "ESTIMATE_ONLY"
+}

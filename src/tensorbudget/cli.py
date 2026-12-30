@@ -12,11 +12,13 @@ from .backends import describe_backends
 from .adapters import adapter_plan, adapter_probe, adapter_run
 from .adaptive import adaptive_run
 from .checkpoint import checkpoint_info
+from .migration import migrate_checkpoint
 from .execution import probe, run
 from .hardware import DeviceProfile
 from .gguf_runtime import fit_gguf, probe_gguf
 from .inspect import inspect_model
-from .offload import plan_offload
+from .offload import plan_offload, probe_offload
+from .multidevice import plan_multi_offload
 from .planner import Planner
 from .schema import Workload
 
@@ -38,6 +40,12 @@ def parser():
     state=commands.add_parser("checkpoint-info")
     state.add_argument("path")
     state.add_argument("--out")
+    migrate=commands.add_parser("checkpoint-migrate")
+    migrate.add_argument("--source",required=True)
+    migrate.add_argument("--source-workload",required=True)
+    migrate.add_argument("--target-workload",required=True)
+    migrate.add_argument("--destination",required=True)
+    migrate.add_argument("--dtype",choices=("fp32","fp64"),required=True)
     inspect=commands.add_parser("inspect")
     inspect.add_argument("path")
     inspect.add_argument("--out")
@@ -86,6 +94,19 @@ def parser():
     offload.add_argument("--gpu-gib",type=float,required=True)
     offload.add_argument("--gpu-index",type=int)
     offload.add_argument("--out")
+    multi=commands.add_parser("fit-multi-offload")
+    multi.add_argument("--model",required=True)
+    multi.add_argument("--prompt-tokens",type=int,required=True)
+    multi.add_argument("--generation-tokens",type=int,default=128)
+    multi.add_argument("--host-gib",type=float,required=True)
+    multi.add_argument("--gpu-gib",type=float,action="append",required=True)
+    multi.add_argument("--gpu-index",type=int,action="append")
+    multi.add_argument("--out")
+    gpu_probe=commands.add_parser("probe-offload")
+    gpu_probe.add_argument("--plan",required=True)
+    gpu_probe.add_argument("--llama-bench",default="llama-bench")
+    gpu_probe.add_argument("--max-seconds",type=float,default=60)
+    gpu_probe.add_argument("--out",required=True)
     gguf=commands.add_parser("probe-gguf")
     gguf.add_argument("--plan",required=True)
     gguf.add_argument("--llama-bench",default="llama-bench")
@@ -124,6 +145,9 @@ def main(argv=None):
         if args.command=="backends":
             _emit(describe_backends(),args.out)
             return 0
+        if args.command=="checkpoint-migrate":
+            _emit(migrate_checkpoint(args.source,Workload.from_file(args.source_workload),Workload.from_file(args.target_workload),args.destination,args.dtype))
+            return 0
         if args.command=="checkpoint-info":
             _emit(checkpoint_info(args.path),args.out)
             return 0
@@ -133,6 +157,13 @@ def main(argv=None):
             result=build_calibration([evidence_record(read_document(p),read_document(r)) for p,r in args.evidence])
             _emit(result,args.out)
             return 0
+        if args.command=="fit-multi-offload":
+            if args.gpu_index is not None and len(args.gpu_index)!=len(args.gpu_gib):
+                raise BudgetError("supply one GPU index for each GPU budget, or omit all indexes")
+            gpus=[{"gib":g,**({"index":args.gpu_index[i]} if args.gpu_index else {})} for i,g in enumerate(args.gpu_gib)]
+            result=plan_multi_offload(args.model,args.prompt_tokens,args.generation_tokens,args.host_gib,gpus)
+            _emit(result,args.out)
+            return 1 if result["status"] in ("INFEASIBLE","UNSUPPORTED") else 0
         if args.command=="fit-offload":
             result=plan_offload(args.model,args.prompt_tokens,args.generation_tokens,args.host_gib,args.gpu_gib,args.gpu_index)
             _emit(result,args.out)
@@ -141,6 +172,10 @@ def main(argv=None):
             result=fit_gguf(args.model,args.prompt_tokens,args.generation_tokens,args.host_gib)
             _emit(result,args.out)
             return 0 if result["status"]=="ESTIMATED" else 1
+        if args.command=="probe-offload":
+            result=probe_offload(read_document(args.plan),args.llama_bench,args.max_seconds)
+            _emit(result,args.out)
+            return 0 if result["status"]=="PROBE_PASSED" else 3
         if args.command=="probe-gguf":
             result=probe_gguf(read_document(args.plan),args.llama_bench,args.max_seconds)
             _emit(result,args.out)

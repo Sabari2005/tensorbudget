@@ -79,7 +79,7 @@ def torch_optimizer(torch, parameters, settings, lr, state, updates):
                                 eps=settings["epsilon"], weight_decay=settings["weight_decay"], foreach=False, fused=False)
     if updates:
         for key, (slot, i) in state_layout(settings).items():
-            opt.state[parameters[i]][slot] = torch.from_numpy(state[key])
+            opt.state[parameters[i]][slot] = torch.from_numpy(state[key]).to(parameters[i].device)
         if settings["kind"] == "adamw":
             for param in parameters:
                 opt.state[param]["step"] = torch.tensor(float(updates), dtype=torch.float32)
@@ -87,5 +87,5 @@ def torch_optimizer(torch, parameters, settings, lr, state, updates):
 
 
 def torch_state(optimizer, parameters, settings):
-    return {key: optimizer.state[parameters[i]][slot].detach().numpy()
+    return {key: optimizer.state[parameters[i]][slot].detach().cpu().numpy()
             for key, (slot, i) in state_layout(settings).items()}

@@ -9,9 +9,10 @@ from pathlib import Path
 from .common import BudgetError, choice, integer, number, read_document, write_document
 from .checkpoint import checkpoint_output, file_digest as _file_digest, resolve_checkpoint
 from .hardware import DeviceProfile
+from .nvidia import assess_cuda, gpu_environment, process_memory
 from .planner import Planner, seal, validate_plan
 from .schema import MLP_KINDS, Workload
-from .runtime_identity import numpy_runtime_identity, torch_runtime_identity
+from .runtime_identity import numpy_runtime_identity, torch_runtime_identity, mlx_runtime_identity
 
 
 def _input_fingerprints(work):
@@ -41,11 +42,19 @@ def _run_worker(work, candidate, probe, timeout, limit, artifact=None, expected_
         root=Path(directory)
         request=root/"request.json"
         output=root/"result.json"
-        identity = torch_runtime_identity() if work["model"]["kind"]=="torch_mlp" else numpy_runtime_identity()
+        identity = torch_runtime_identity() if work["model"]["kind"]=="torch_mlp" else mlx_runtime_identity(work["model"]["device"]) if work["model"]["kind"]=="mlx_mlp" else numpy_runtime_identity()
+        cuda=work["model"].get("device")=="cuda"
+        if cuda:
+            identity={**identity,"backend":"torch_cuda","gpu_uuid":candidate["gpu_uuid"]}
         write_document(request,{"runtime_identity":identity,"workload":work,"candidate":candidate,"probe":probe,"input_fingerprints":expected_fingerprints if expected_fingerprints is not None else _input_fingerprints(work),"resume":resume,"resume_fingerprint":resume_fingerprint,"checkpoint":checkpoint,"checkpoint_every":checkpoint_every})
         env={**os.environ, "OMP_NUM_THREADS":"1","OPENBLAS_NUM_THREADS":"1","MKL_NUM_THREADS":"1","NUMEXPR_NUM_THREADS":"1"}
+        if cuda:
+            env.update(gpu_environment(candidate["gpu_uuid"]))
         started=time.monotonic()
         observed=0
+        device_peak=0
+        device_samples=0
+        next_sample=started
         decision=None
         with (root/"worker.log").open("wb") as log:
             proc=subprocess.Popen([sys.executable,"-m","tensorbudget.worker",str(request),str(output)],env=env,stdout=log,stderr=log)
@@ -54,6 +63,15 @@ def _run_worker(work, candidate, probe, timeout, limit, artifact=None, expected_
                     rss=_rss(proc.pid)
                     if rss is not None:
                         observed=max(observed,rss)
+                    if cuda and time.monotonic()>=next_sample:
+                        sample=process_memory(proc.pid,candidate["gpu_uuid"])
+                        if sample is not None and sample>0:
+                            device_peak=max(device_peak,sample)
+                            device_samples+=1
+                        next_sample=time.monotonic()+.25
+                        if device_peak>candidate["gpu_budget_bytes"]:
+                            decision="BUDGET_EXCEEDED"
+                            break
                     if observed>limit:
                         decision="BUDGET_EXCEEDED"
                         break
@@ -69,7 +87,8 @@ def _run_worker(work, candidate, probe, timeout, limit, artifact=None, expected_
                     proc.kill()
                     proc.wait()
         if decision:
-            return {"status":decision,"peak_rss_bytes":observed,"elapsed_seconds":time.monotonic()-started}
+            result={"status":decision,"peak_rss_bytes":observed,"elapsed_seconds":time.monotonic()-started}
+            return assess_cuda(result,candidate["gpu_budget_bytes"],device_peak,device_samples,candidate["gpu_uuid"]) if cuda else result
         if not output.exists():
             return {"status":"WORKER_FAILED","returncode":proc.returncode,"peak_rss_bytes":observed}
         result=read_document(output)
@@ -85,6 +104,14 @@ def _run_worker(work, candidate, probe, timeout, limit, artifact=None, expected_
                 result["reason"]="measured peak exceeded budget"
             elif proc.returncode!=0:
                 result["status"]="WORKER_FAILED"
+        if cuda:
+            result=assess_cuda(result,candidate["gpu_budget_bytes"],device_peak,device_samples,candidate["gpu_uuid"])
+        if work["model"]["kind"]=="mlx_mlp" and result["status"]=="PASSED":
+            peak=result.get("mlx_peak_memory_bytes")
+            if type(peak) is not int or peak<=0:
+                result.update(status="UNVERIFIED",reason="MLX allocator peak unavailable")
+            elif peak>candidate["mlx_budget_bytes"]:
+                result.update(status="BUDGET_EXCEEDED",reason="observed MLX allocator peak exceeds allowance")
         if result["status"]=="PASSED" and expected_fingerprints is not None and _input_fingerprints(work)!=expected_fingerprints:
             raise BudgetError("input artifacts changed during execution")
         if result.get("artifact") and result["status"]=="PASSED":
@@ -133,6 +160,8 @@ def probe(plan, max_candidates=3, max_seconds=None, resume=None, selection="firs
         raise BudgetError("decoder workloads are estimate-only")
     if fresh["workload"]["model"]["kind"]=="torch_mlp" and not fresh["runtime_identity"]["torch"]:
         raise BudgetError("PyTorch is not installed; install tensorbudget[torch] and plan again")
+    if fresh["workload"]["model"]["kind"]=="mlx_mlp" and not fresh["runtime_identity"]["mlx"]:
+        raise BudgetError("MLX is not installed; install tensorbudget[mlx] and plan again")
     budget=fresh["workload"]["budget"]["probe_seconds"]
     if max_seconds is not None:
         budget=min(budget,max_seconds)

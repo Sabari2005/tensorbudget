@@ -30,7 +30,8 @@ def estimate(workload, dtype, micro_batch):
         samples = dataset["samples"] + dataset["validation_samples"]
         data = int(samples*(i*size+8))
         torch_backend = model["kind"] == "torch_mlp"
-        overhead = (512 if torch_backend else 80)*MIB
+        mlx_backend=model["kind"]=="mlx_mlp"
+        overhead = (512 if torch_backend else 384 if mlx_backend else 80)*MIB
         resident = overhead + data + weights
         activation = int(micro_batch*(i+3*h+4*c)*size)
         phase = {"load":resident+2*data+2*weights,"forward":resident+activation}
@@ -45,6 +46,10 @@ def estimate(workload, dtype, micro_batch):
             phase["load"] += state_bytes
             phase["checkpoint"] += state_bytes
             phase["optimizer"] += 4*weights
+        if mlx_backend:
+            ml_peak=data+weights*(6 if task["mode"]=="train" else 2)+2*state_bytes+3*activation
+            phase["allocator_envelope"]=overhead+ml_peak
+            return {"model_bytes":weights,"data_bytes":data,"optimizer_state_bytes":state_bytes,"runtime_reserve_bytes":overhead,"phases":phase,"peak_bytes":max(max(phase.values()),overhead+ml_peak),"mlx_peak_bytes":ml_peak,"uncertainty":"uncalibrated MLX unified memory heuristic","executability":"mlx_"+model["device"]}
         if torch_backend:
             phase["load"] = max(phase["load"],overhead+data*3+weights*3+2*state_bytes)
             phase["evaluation"] = resident+activation+state_bytes
@@ -52,7 +57,14 @@ def estimate(workload, dtype, micro_batch):
             if task["mode"]=="train":
                 phase["forward"] += weights
                 phase["backward"] += activation
-            return {"model_bytes":weights,"data_bytes":data,**({"optimizer_state_bytes":state_bytes} if state_bytes else {}),"runtime_reserve_bytes":overhead,"phases":phase,"peak_bytes":max(phase.values()),"uncertainty":"uncalibrated PyTorch CPU heuristic","executability":"torch_cpu"}
+            result={"model_bytes":weights,"data_bytes":data,**({"optimizer_state_bytes":state_bytes} if state_bytes else {}),"runtime_reserve_bytes":overhead,"phases":phase,"peak_bytes":max(phase.values()),"uncertainty":"uncalibrated PyTorch CPU heuristic","executability":"torch_cpu"}
+            if model.get("device")=="cuda":
+                gpu_resident=512*MIB+data+weights+state_bytes
+                device_phases={"load":gpu_resident+weights,"forward":gpu_resident+activation,"evaluation":gpu_resident+activation,"export":gpu_resident}
+                if task["mode"]=="train":
+                    device_phases.update(backward=gpu_resident+3*weights+2*activation,optimizer=gpu_resident+5*weights,checkpoint=gpu_resident+weights)
+                result.update(executability="torch_cuda_experimental",uncertainty="uncalibrated host/VRAM heuristic; hardware-backed probe required",gpu_phases=device_phases,gpu_peak_bytes=max(device_phases.values()))
+            return result
         return {"model_bytes":weights,"data_bytes":data,**({"optimizer_state_bytes":state_bytes} if state_bytes else {}),"phases":phase,"peak_bytes":max(phase.values()),"uncertainty":"heuristic","executability":"numpy_cpu"}
     p = decoder_parameters(model)
     weights = math.ceil(p*size)

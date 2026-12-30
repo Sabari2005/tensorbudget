@@ -5,7 +5,7 @@ from .common import BudgetError, GIB, choice, expect_keys, integer, mapping, num
 
 from .optimizer import DEFAULT, normalize
 
-MLP_KINDS = ("numpy_mlp", "torch_mlp")
+MLP_KINDS = ("numpy_mlp", "torch_mlp", "mlx_mlp")
 
 DTYPES = {"fp32": 4, "fp64": 8, "fp16": 2, "bf16": 2, "int8": 1, "int4": 0.5}
 
@@ -41,9 +41,15 @@ class Workload:
         kind = choice(model.get("kind"), (*MLP_KINDS, "dense_decoder"), "model.kind")
         if kind in MLP_KINDS:
             keys = {"kind", "input_dim", "hidden_dim", "classes"}
-            expect_keys(model, keys, keys|{"weights"}|({"device"} if kind=="torch_mlp" else set()), "model")
+            expect_keys(model, keys, keys|{"weights"}|({"device","gpu_index"} if kind=="torch_mlp" else {"device"} if kind=="mlx_mlp" else set()), "model")
             if kind=="torch_mlp":
-                model = {**model,"device":choice(model.get("device","cpu"),("cpu",),"model.device (CUDA execution is not implemented)")}
+                model = {**model,"device":choice(model.get("device","cpu"),("cpu","cuda"),"model.device")}
+                if model["device"]=="cuda":
+                    model["gpu_index"]=integer(model.get("gpu_index"),"model.gpu_index",0,10000)
+                elif "gpu_index" in model:
+                    raise BudgetError("gpu_index requires explicit CUDA execution")
+            if kind=="mlx_mlp":
+                model={**model,"device":choice(model.get("device","cpu"),("cpu","metal"),"model.device")}
             if "weights" in model and (not isinstance(model["weights"],str) or not model["weights"]):
                 raise BudgetError("model.weights must be a nonempty path")
             model = {**model, **{k: integer(model[k], f"model.{k}", 2, 65536) for k in keys-{"kind"}}}
@@ -85,8 +91,24 @@ class Workload:
             else:
                 task["cache_dtype"] = choice(task.get("cache_dtype","fp16"), ("fp16","bf16","fp32","int8"), "cache_dtype")
         budget = mapping(raw["budget"], "budget")
-        expect_keys(budget, {"host_gib"}, {"host_gib","headroom_gib","probe_seconds","run_seconds"}, "budget")
+        expect_keys(budget, {"host_gib"}, {"host_gib","headroom_gib","probe_seconds","run_seconds","gpu_gib","gpu_headroom_gib","mlx_gib"}, "budget")
+        mlx_budget=number(budget.get("mlx_gib"),"mlx_gib",.001,10**6) if kind=="mlx_mlp" else None
+        if kind!="mlx_mlp" and "mlx_gib" in budget:
+            raise BudgetError("mlx_gib requires MLX execution")
+        gpu_budget = None
+        if model.get("device")=="cuda":
+            gpu_budget={"gpu_gib":number(budget.get("gpu_gib"),"gpu_gib",0.001,10**6),"gpu_headroom_gib":number(budget.get("gpu_headroom_gib",0.25),"gpu_headroom_gib",0,10**6)}
+            if gpu_budget["gpu_headroom_gib"]>=gpu_budget["gpu_gib"]:
+                raise BudgetError("GPU headroom must be smaller than GPU budget")
+        elif "gpu_gib" in budget or "gpu_headroom_gib" in budget:
+            raise BudgetError("GPU budget requires explicit CUDA execution")
         budget = {"host_gib":number(budget["host_gib"], "host_gib",0.001,10**6), "headroom_gib":number(budget.get("headroom_gib",0.0625),"headroom_gib",0,10**6), "probe_seconds":number(budget.get("probe_seconds",20),"probe_seconds",0.1,3600), "run_seconds":number(budget.get("run_seconds",120),"run_seconds",0.1,86400)}
+        if gpu_budget is not None:
+            budget.update(gpu_budget)
+        if mlx_budget is not None:
+            if mlx_budget>budget["host_gib"]:
+                raise BudgetError("MLX allocator budget must not exceed unified host budget")
+            budget["mlx_gib"]=mlx_budget
         if budget["headroom_gib"] >= budget["host_gib"]:
             raise BudgetError("headroom must be smaller than host budget")
         dataset = mapping(raw.get("dataset", {}), "dataset")
@@ -102,7 +124,7 @@ class Workload:
         if not isinstance(dtypes,list) or not dtypes:
             raise BudgetError("permitted.dtypes must be a nonempty list")
         for dtype in dtypes:
-            choice(dtype, ("fp32","fp64") if kind in MLP_KINDS else tuple(DTYPES), "permitted.dtype")
+            choice(dtype, ("fp32",) if kind=="mlx_mlp" else ("fp32","fp64") if kind in MLP_KINDS else tuple(DTYPES), "permitted.dtype")
         batches = permitted.get("micro_batches",[1,2,4,8,16] if kind in MLP_KINDS else [task["batch"]])
         if not isinstance(batches,list) or not batches:
             raise BudgetError("permitted.micro_batches must be a nonempty list")

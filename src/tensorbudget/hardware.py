@@ -1,4 +1,5 @@
 import os
+import csv
 import platform
 import shutil
 import subprocess
@@ -65,12 +66,12 @@ def _nvidia():
     if not shutil.which("nvidia-smi"):
         return []
     try:
-        command = ["nvidia-smi", "--query-gpu=index,name,memory.total,memory.free,driver_version", "--format=csv,noheader,nounits"]
+        command = ["nvidia-smi", "--query-gpu=index,uuid,name,memory.total,memory.free,driver_version", "--format=csv,noheader,nounits"]
         result = subprocess.run(command, capture_output=True, text=True, check=True, timeout=3)
         devices = []
-        for line in result.stdout.splitlines():
-            index, name, total, free, driver = [part.strip() for part in line.split(",")]
-            devices.append({"kind": "nvidia", "index": int(index), "name": name, "total_bytes": int(total)*MIB, "free_bytes": int(free)*MIB, "driver": driver, "execution_supported": False})
+        for row in csv.reader(result.stdout.splitlines(),skipinitialspace=True):
+            index, uuid, name, total, free, driver = [part.strip() for part in row]
+            devices.append({"kind": "nvidia", "index": int(index), "uuid":uuid, "name": name, "total_bytes": int(total)*MIB, "free_bytes": int(free)*MIB, "driver": driver, "execution_supported": False})
         return devices
     except (subprocess.SubprocessError, OSError, ValueError):
         return []
