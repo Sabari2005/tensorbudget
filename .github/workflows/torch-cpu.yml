@@ -1,4 +1,4 @@
-name: PyTorch CPU
+name: PyTorch and MLX CPU
 on:
   push:
     branches: [main]
@@ -27,6 +27,7 @@ jobs:
       - run: python benchmarks/checkpoint-smoke.py --backend both --out checkpoint-smoke-results.json
       - run: python benchmarks/optimizer-smoke.py --backend both --out optimizer-smoke-results.json
       - run: python benchmarks/adapter-smoke.py --out adapter-smoke-results.json
+      - run: python benchmarks/migration-smoke.py --backend torch_mlp --out migration-torch-results.json
       - uses: actions/upload-artifact@v4
         with:
           name: cpu-runtime-evidence
@@ -36,3 +37,23 @@ jobs:
             checkpoint-smoke-results.json
             optimizer-smoke-results.json
             adapter-smoke-results.json
+            migration-torch-results.json
+  mlx-cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install ".[dev]" "mlx[cpu]==0.33.0"
+      - run: python -c "import mlx.core as mx; assert mx.is_available(mx.cpu); print(mx.__version__)"
+      - run: python -m unittest discover -s tests -v
+      - run: python benchmarks/migration-smoke.py --backend mlx_mlp --out migration-mlx-results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mlx-cpu-runtime-evidence
+          path: migration-mlx-results.json
