@@ -28,6 +28,7 @@ jobs:
       - run: python benchmarks/optimizer-smoke.py --backend both --out optimizer-smoke-results.json
       - run: python benchmarks/adapter-smoke.py --out adapter-smoke-results.json
       - run: python benchmarks/migration-smoke.py --backend torch_mlp --out migration-torch-results.json
+      - run: python benchmarks/distributed-smoke.py --out distributed-smoke-results.json
       - uses: actions/upload-artifact@v4
         with:
           name: cpu-runtime-evidence
@@ -38,6 +39,7 @@ jobs:
             optimizer-smoke-results.json
             adapter-smoke-results.json
             migration-torch-results.json
+            distributed-smoke-results.json
   mlx-cpu:
     runs-on: ubuntu-latest
     timeout-minutes: 15

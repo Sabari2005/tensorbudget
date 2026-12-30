@@ -40,21 +40,25 @@ The generic decoder estimate is intentionally marked uncertain. For local GGUF m
 | Capability | Support |
 |---|---|
 | Host RAM and CPU discovery | Implemented; Linux cgroup v2 limits when visible |
-| NVIDIA GPU inventory | Optional nvidia-smi detection; no execution |
+| NVIDIA GPU inventory | Optional nvidia-smi detection with physical GPU UUIDs |
 | Dense decoder memory/KV estimation | Analytical, unvalidated on real decoder runtimes |
 | Safetensors and GGUF metadata | Header-only inspection; no weight deserialization |
 | GGUF CPU inference | Resource estimation and bounded combined prompt/generation probe with llama-bench |
 | NumPy MLP inference and training | CPU, FP32/FP64, synthetic or local NPZ datasets |
-| PyTorch MLP inference and training | Optional CPU backend, autograd, SGD, phase-level RSS/timing measurements |
+| PyTorch MLP inference and training | Native CPU, FP32/FP64, autograd, SGD, momentum SGD, AdamW and phase-level telemetry |
 | Gradient accumulation | Preserves logical effective batch for supported MLP |
 | Planning | Strict resource constraints, deterministic candidate ordering, per-dtype Pareto annotations |
 | Empirical calibration | Versioned CPU run evidence, held-out shape validation, conservative admission guard |
-| Transactional checkpoints | Resume supported CPU SGD training with exact RNG and logical step state |
-| GGUF GPU placement | Analytical single-GPU trailing-block enumeration; not verified execution |
+| Transactional checkpoints | Numeric model/optimizer state, RNG and logical update count for supported backends |
+| Portable checkpoint migration | Explicit same-precision NumPy/PyTorch/MLX CPU migration |
+| GGUF GPU placement | Single-device and heterogeneous multi-device analytical placement; experimental single-device runtime telemetry |
 | Verification | Bounded worker, empirical RSS observation, timeout |
 | Execution | Requires probe-passed plan and rechecks resource/input fingerprints |
 | Training artifact | Local NPZ model weight export |
-| GPU training / general LLM serving | Planned, not implemented |
+| MLX MLP inference and training | Native FP32 CPU; explicit Metal path experimental |
+| NVIDIA CUDA training and inference | Explicit PyTorch device admission and memory telemetry; hardware validation pending |
+| Distributed training | Local Linux Gloo ranks, aggregate memory checks, portable checkpoints |
+| General LLM serving and multi-GPU execution | Not implemented |
 
 ## Interfaces
 
@@ -63,6 +67,7 @@ The generic decoder estimate is intentionally marked uncertain. For local GGUF m
 | `adapter-plan / adapter-probe / adapter-run` | Explicit trusted Python adapter workflow |
 | `doctor` | Inventory CPU and memory, including effective visible limits |
 | `backends` | Discover built-in backend capabilities and optional dependencies |
+| `distributed-plan/probe/run` | Local Linux Gloo training with aggregate rank memory admission |
 | `checkpoint-migrate` | Explicit numeric CPU-runtime checkpoint migration |
 | `checkpoint-info PATH` | Inspect last committed checkpoint step and metadata |
 | `calibrate --evidence PLAN REPORT --out FILE` | Fit a versioned calibration snapshot from completed runs |
@@ -154,15 +159,17 @@ python -m unittest discover -s tests -v
 
 The core tests validate schemas, memory formulas, budget constraints, metadata parsing and plan integrity. Execution tests validate training, inference, gradient accumulation, local datasets, changed inputs, worker timeouts and observed memory enforcement.
 
+Local Linux PyTorch CPU [distributed training](docs/distributed.md) supports two to eight Gloo ranks with measured aggregate memory admission, synchronized gradient updates, and portable rank-0 checkpoints.
+
 ## Limitations
 
-TensorBudget's current estimator is conservative and heuristic; its intervals are not calibrated probabilities. The process RSS monitor is sampled, not a hard OS-level memory limiter; an allocation can exceed a budget between samples. A short probe cannot guarantee that a complete run succeeds. Plans are integrity-checked with SHA-256, not cryptographically authenticated. Native CUDA and Metal execution paths are experimental and require hardware validation. Multi-GPU execution, distributed training, generalized decoder serving and calibrated decoder memory predictions remain future work. CPU calibration and checkpoint recovery are limited to the supported MLP backends. External adapters have host-only single-process RSS monitoring and self-reported metrics; they are not a sandbox and must implement their own checkpoint semantics. The GGUF probe is a short CPU benchmark, not a production inference guarantee.
+TensorBudget's current estimator is conservative and heuristic; its intervals are not calibrated probabilities. The process RSS monitor is sampled, not a hard OS-level memory limiter; an allocation can exceed a budget between samples. A short probe cannot guarantee that a complete run succeeds. Plans are integrity-checked with SHA-256, not cryptographically authenticated. Native CUDA and Metal execution paths are experimental and require hardware validation. Multi-GPU execution, cross-host distributed training, generalized decoder serving and calibrated decoder memory predictions remain future work. CPU calibration and checkpoint recovery are limited to the supported MLP backends. External adapters have host-only single-process RSS monitoring and self-reported metrics; they are not a sandbox and must implement their own checkpoint semantics. The GGUF probe is a short CPU benchmark, not a production inference guarantee.
 
 ## Roadmap
 
 - v0.2: GGUF CPU planning and llama.cpp probing (development); PyTorch CPU integration and phase-aware profiling (development); empirical CPU calibration, transactional CPU checkpoints and analytical GPU-offload planning (development); experimental CUDA execution and native MLX CPU (development).
 - v0.3: stateful optimizer checkpoints and stronger training-equivalence validation (development); portable CPU checkpoint migration (development); more model families and accelerator verification (planned).
-- v0.4: external Python adapter SDK (development); MLX CPU integration (development); Apple Metal validation and additional platform support (planned).
+- v0.4: external Python adapter SDK (development); MLX CPU integration and local Gloo training (development); Apple Metal validation and additional platform support (planned).
 - v0.5+: multi-device GGUF placement (development); distributed/multi-GPU execution and benchmark expansion (planned).
 
 ## License

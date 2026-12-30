@@ -11,6 +11,7 @@ from .calibration import build_calibration, evidence_record
 from .backends import describe_backends
 from .adapters import adapter_plan, adapter_probe, adapter_run
 from .adaptive import adaptive_run
+from .distributed import distributed_plan, distributed_probe, distributed_run
 from .checkpoint import checkpoint_info
 from .migration import migrate_checkpoint
 from .execution import probe, run
@@ -112,6 +113,21 @@ def parser():
     gguf.add_argument("--llama-bench",default="llama-bench")
     gguf.add_argument("--max-seconds",type=float,default=60)
     gguf.add_argument("--out",required=True)
+    dist=commands.add_parser("distributed-plan")
+    dist.add_argument("--workload",required=True)
+    dist.add_argument("--world-size",required=True,type=int)
+    dist.add_argument("--out",required=True)
+    for name in ("distributed-probe","distributed-run"):
+        dist=commands.add_parser(name)
+        dist.add_argument("--plan",required=True)
+        dist.add_argument("--resume")
+        dist.add_argument("--out",required=True)
+        if name=="distributed-probe":
+            dist.add_argument("--max-candidates",type=int,default=3)
+        else:
+            dist.add_argument("--artifact")
+            dist.add_argument("--checkpoint")
+            dist.add_argument("--checkpoint-every",type=int,default=10)
     external=commands.add_parser("adapter-plan")
     external.add_argument("--adapter",required=True,help="explicit trusted Python module:factory")
     external.add_argument("--workload",required=True)
@@ -129,6 +145,26 @@ def parser():
 def main(argv=None):
     args=parser().parse_args(argv)
     try:
+        if args.command.startswith("distributed-"):
+            target=Path(args.out).resolve()
+            if args.command=="distributed-plan":
+                w=Workload.from_file(args.workload)
+                protected=[args.workload]
+            else:
+                plan=read_document(args.plan)
+                w=Workload.parse(plan["workload"])
+                protected=[args.plan,args.resume,getattr(args,"artifact",None),getattr(args,"checkpoint",None)]
+            protected.extend(w.data[section].get(key) for section,key in (("model","weights"),("dataset","path")))
+            if any(value and Path(value).resolve()==target for value in protected):
+                raise BudgetError("distributed report must not overwrite inputs or artifacts")
+            if args.command=="distributed-plan":
+                result=distributed_plan(w,args.world_size)
+            elif args.command=="distributed-probe":
+                result=distributed_probe(plan,args.max_candidates,args.resume)
+            else:
+                result=distributed_run(plan,args.artifact,args.checkpoint,args.checkpoint_every,args.resume)
+            _emit(result,args.out)
+            return 0 if result["status"] in ("ESTIMATED","PROBE_PASSED","RUN_COMPLETED") else 3
         if args.command.startswith("adapter-"):
             if args.command=="adapter-plan":
                 spec=read_document(args.workload)
