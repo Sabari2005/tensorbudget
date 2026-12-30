@@ -1,0 +1,81 @@
+{
+  "hardware": {
+    "accelerators": [],
+    "architecture": "x86_64",
+    "available_bytes": 15679692800,
+    "cgroup_available_bytes": null,
+    "cgroup_limit_bytes": null,
+    "cpu_model": "Intel Xeon Processor (Cascadelake)",
+    "effective_available_bytes": 15679692800,
+    "effective_cores": 6.0,
+    "installed_bytes": 16769331200,
+    "logical_cores": 6,
+    "os": "Linux"
+  },
+  "limitations": "Small CPU FP32/FP64 MLP; no CUDA or Metal verification.",
+  "records": [
+    {
+      "checkpoint_step": 5,
+      "dtype": "fp32",
+      "max_absolute_parameter_difference": 5.960464477539063e-08,
+      "mlx_peak_memory_bytes": 37524,
+      "new_updates": 7,
+      "source": {
+        "backend": "numpy_cpu",
+        "implementation": "cpython",
+        "numpy": "2.6.0",
+        "python": "3.12.3"
+      },
+      "target": {
+        "backend": "mlx_cpu",
+        "implementation": "cpython",
+        "mlx": "0.33.0",
+        "numpy": "2.6.0",
+        "python": "3.12.3"
+      },
+      "tolerance": 2e-05,
+      "total_updates": 12,
+      "uninterrupted_validation": {
+        "accuracy": 0.71875,
+        "loss": 0.8917960301041603,
+        "samples": 64
+      },
+      "validation": {
+        "accuracy": 0.71875,
+        "loss": 0.8917960152029991,
+        "samples": 64
+      }
+    },
+    {
+      "checkpoint_step": 5,
+      "dtype": "fp32",
+      "max_absolute_parameter_difference": 1.1920928955078125e-07,
+      "new_updates": 7,
+      "source": {
+        "backend": "mlx_cpu",
+        "implementation": "cpython",
+        "mlx": "0.33.0",
+        "numpy": "2.6.0",
+        "python": "3.12.3"
+      },
+      "target": {
+        "backend": "numpy_cpu",
+        "implementation": "cpython",
+        "numpy": "2.6.0",
+        "python": "3.12.3"
+      },
+      "tolerance": 2e-05,
+      "total_updates": 12,
+      "uninterrupted_validation": {
+        "accuracy": 0.71875,
+        "loss": 0.8917960226535797,
+        "samples": 64
+      },
+      "validation": {
+        "accuracy": 0.71875,
+        "loss": 0.8917960077524185,
+        "samples": 64
+      }
+    }
+  ]
+}

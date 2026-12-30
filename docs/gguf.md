@@ -27,7 +27,7 @@ The benchmark explicitly requests CPU execution, F16 KV cache, one repetition, a
 | UNVERIFIED | Runtime evidence is incomplete or changed inputs were detected |
 | TIMEOUT / RUNTIME_FAILED / OUTPUT_LIMIT / BUDGET_EXCEEDED | Probe did not pass |
 
-A runtime probe is not generation quality evaluation, a test of real application prompts, a hard OS-enforced memory limit, or end-to-end serving validation. Execute only trusted model files and trusted binaries. TensorBudget does not isolate a runtime from other host resources. GPU offloading, GPU telemetry and multi-shard planning remain future work.
+A runtime probe is not generation quality evaluation, a test of real application prompts, a hard OS-enforced memory limit, or end-to-end serving validation. Execute only trusted model files and trusted binaries. TensorBudget does not isolate a runtime from other host resources. GPU offload planning and experimental single-device telemetry are documented below.
 
 ## Reproduce the smoke benchmark
 
@@ -49,4 +49,6 @@ tensorbudget fit-offload --model model.gguf --prompt-tokens 512 --generation-tok
 
 The command scans actual layer tensor spans (including padding) from GGUF metadata and enumerates trailing transformer-block placements on one GPU. It estimates separate host and GPU weight and F16 KV-cache footprints, with heuristic 256 MiB host and 512 MiB GPU runtime reserves. Non-block tensors remain on the host. Complete contiguous block metadata is required. Supply an explicit `--gpu-index N` to cap the specified GPU budget by a detected NVIDIA device's free memory; without that flag the GPU is explicitly hypothetical.
 
-ESTIMATE_ONLY indicates that the analytical host staging envelope and estimated device memory are within the specified budgets. HOST_LOAD_UNCERTAIN means the estimated steady-state placement fits but full-file staging is not established. INFEASIBLE means no block count fits the modeled budgets. There is no automatic execution path for these plans, no VRAM measurement, and no GPU verification claim. The CPU `probe-gguf` command continues to reject offload-plan schemas.
+ESTIMATE_ONLY indicates that the analytical host staging envelope and estimated device memory are within the specified budgets. HOST_LOAD_UNCERTAIN means the estimated steady-state placement fits but full-file staging is not established. INFEASIBLE means no block count fits the modeled budgets. These plans alone do not prove VRAM usage or runtime completion. The explicit experimental NVIDIA probe below can measure supported single-GPU placements. The CPU `probe-gguf` command continues to reject offload-plan schemas.
+
+The [experimental NVIDIA runtime probe](accelerators.md#gguf-nvidia-offload-probe-experimental) requires a verified physical index and runtime telemetry. The [multi-device planner](multidevice.md) is analytical only.

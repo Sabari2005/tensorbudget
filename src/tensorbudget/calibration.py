@@ -36,7 +36,7 @@ def evidence_record(plan, report):
         raise BudgetError("calibration requires a passing probe observation")
     work = Workload.parse(plan["workload"])
     w = work.data
-    if w["model"]["kind"] not in MLP_KINDS or not plan.get("runtime_identity"):
+    if w["model"]["kind"] not in ("numpy_mlp","torch_mlp") or w["model"].get("device","cpu")!="cpu" or not plan.get("runtime_identity"):
         raise BudgetError("calibration currently supports version-identified MLP CPU runtimes")
     candidate = next((c for c in plan["candidates"] if c["id"]==plan["selected"] and c["status"]=="ESTIMATED"),None)
     if candidate is None:
@@ -69,7 +69,7 @@ def _record_check(record):
     if not isinstance(record,dict) or set(record)!={"key","shape","analytical_bytes","observed_bytes","report_digest"}:
         raise BudgetError("invalid calibration record")
     key = record["key"]
-    if not isinstance(key,dict) or set(key)-{"optimizer"}!={"estimator","hardware_fingerprint","runtime","kind","mode","dtype","dataset_source","weights_source"} or key["estimator"]!=_ESTIMATOR or key["kind"] not in MLP_KINDS or key["mode"] not in ("train","inference") or key["dtype"] not in ("fp32","fp64") or key["dataset_source"] not in ("local","synthetic") or key["weights_source"] not in ("local","synthetic"):
+    if not isinstance(key,dict) or set(key)-{"optimizer"}!={"estimator","hardware_fingerprint","runtime","kind","mode","dtype","dataset_source","weights_source"} or key["estimator"]!=_ESTIMATOR or key["kind"] not in ("numpy_mlp","torch_mlp") or key["mode"] not in ("train","inference") or key["dtype"] not in ("fp32","fp64") or key["dataset_source"] not in ("local","synthetic") or key["weights_source"] not in ("local","synthetic"):
         raise BudgetError("incompatible calibration key")
     if "optimizer" in key and (key["mode"]!="train" or normalize(key["optimizer"])!=key["optimizer"] or key["optimizer"]==DEFAULT):
         raise BudgetError("invalid calibration optimizer configuration")

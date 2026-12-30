@@ -63,8 +63,11 @@ The generic decoder estimate is intentionally marked uncertain. For local GGUF m
 | `adapter-plan / adapter-probe / adapter-run` | Explicit trusted Python adapter workflow |
 | `doctor` | Inventory CPU and memory, including effective visible limits |
 | `backends` | Discover built-in backend capabilities and optional dependencies |
+| `checkpoint-migrate` | Explicit numeric CPU-runtime checkpoint migration |
 | `checkpoint-info PATH` | Inspect last committed checkpoint step and metadata |
 | `calibrate --evidence PLAN REPORT --out FILE` | Fit a versioned calibration snapshot from completed runs |
+| `fit-multi-offload` | Contiguous GGUF placement across heterogeneous GPU budgets |
+| `probe-offload` | Experimental physical NVIDIA GGUF runtime probe |
 | `fit-offload --model FILE --host-gib H --gpu-gib G ...` | Estimate single-GPU GGUF block placement |
 | `inspect PATH` | Inspect local model metadata, safetensors or GGUF headers |
 | `estimate --workload FILE` | Produce an analytical plan |
@@ -91,7 +94,11 @@ tensorbudget probe --plan artifacts/torch-plan.json --out artifacts/torch-verifi
 tensorbudget run --plan artifacts/torch-verified.json --out artifacts/torch-report.json --artifact artifacts/torch-model.npz
 ```
 
-The worker records phase-aware memory samples and timings for the actual autograd training path. It does not automatically switch devices or claim CUDA support. See [the PyTorch guide](docs/pytorch.md).
+The worker records phase-aware memory samples and timings for the actual autograd training path. It does not automatically switch devices; explicit CUDA training is experimental. See [the PyTorch guide](docs/pytorch.md).
+
+## Native acceleration and portability
+
+The [accelerator guide](docs/accelerators.md) covers actual MLX CPU execution, experimental explicit CUDA and Metal execution, and single-NVIDIA GGUF runtime telemetry. [Portable checkpoint migration](docs/migration.md) preserves numeric state between supported CPU runtimes, while [multi-device planning](docs/multidevice.md) optimizes contiguous GGUF block placement across heterogeneous GPU budgets. No CUDA or Metal performance is claimed without hardware-backed validation.
 
 ## Local GGUF inference (development)
 
@@ -149,14 +156,14 @@ The core tests validate schemas, memory formulas, budget constraints, metadata p
 
 ## Limitations
 
-TensorBudget's current estimator is conservative and heuristic; its intervals are not calibrated probabilities. The process RSS monitor is sampled, not a hard OS-level memory limiter; an allocation can exceed a budget between samples. A short probe cannot guarantee that a complete run succeeds. Plans are integrity-checked with SHA-256, not cryptographically authenticated. GPU execution, distributed training, generalized decoder serving and calibrated decoder memory predictions are future work. CPU calibration and checkpoint recovery are limited to the supported MLP backends. External adapters have host-only single-process RSS monitoring and self-reported metrics; they are not a sandbox and must implement their own checkpoint semantics. The GGUF probe is a short CPU benchmark, not a production inference guarantee.
+TensorBudget's current estimator is conservative and heuristic; its intervals are not calibrated probabilities. The process RSS monitor is sampled, not a hard OS-level memory limiter; an allocation can exceed a budget between samples. A short probe cannot guarantee that a complete run succeeds. Plans are integrity-checked with SHA-256, not cryptographically authenticated. Native CUDA and Metal execution paths are experimental and require hardware validation. Multi-GPU execution, distributed training, generalized decoder serving and calibrated decoder memory predictions remain future work. CPU calibration and checkpoint recovery are limited to the supported MLP backends. External adapters have host-only single-process RSS monitoring and self-reported metrics; they are not a sandbox and must implement their own checkpoint semantics. The GGUF probe is a short CPU benchmark, not a production inference guarantee.
 
 ## Roadmap
 
-- v0.2: GGUF CPU planning and llama.cpp probing (development); PyTorch CPU integration and phase-aware profiling (development); empirical CPU calibration, transactional CPU checkpoints and analytical GPU-offload planning (development); CUDA execution (planned).
-- v0.3: stateful optimizer checkpoints and stronger training-equivalence validation (development); more model families and accelerator verification (planned).
-- v0.4: external Python adapter SDK (development); MLX and additional platform support (planned).
-- v0.5+: multi-device planning and resource-constrained benchmark expansion.
+- v0.2: GGUF CPU planning and llama.cpp probing (development); PyTorch CPU integration and phase-aware profiling (development); empirical CPU calibration, transactional CPU checkpoints and analytical GPU-offload planning (development); experimental CUDA execution and native MLX CPU (development).
+- v0.3: stateful optimizer checkpoints and stronger training-equivalence validation (development); portable CPU checkpoint migration (development); more model families and accelerator verification (planned).
+- v0.4: external Python adapter SDK (development); MLX CPU integration (development); Apple Metal validation and additional platform support (planned).
+- v0.5+: multi-device GGUF placement (development); distributed/multi-GPU execution and benchmark expansion (planned).
 
 ## License
 

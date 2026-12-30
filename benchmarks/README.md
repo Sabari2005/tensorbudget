@@ -15,3 +15,5 @@ It resumes five committed FP64 updates through step twelve after a physical micr
 Run the external adapter example with `python benchmarks/adapter-smoke.py --out adapter-smoke-results.json`. It verifies candidate selection and loss improvement on CPU, with independent process RSS observations.
 
 Compare actual short-probe selection policies with `python benchmarks/selection-smoke.py --out selection-smoke-results.json`. The output includes all passing measurements and the selected candidate's completed full run, not a universal speed ranking.
+
+Portable checkpoint migration benchmarks: `python benchmarks/migration-smoke.py --backend torch_mlp --out migration-torch-results.json` or `--backend mlx_mlp --out migration-mlx-results.json`. Both directions preserve optimizer state and compare resumed training to an uninterrupted target runtime.

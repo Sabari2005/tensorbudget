@@ -1,6 +1,6 @@
 # PyTorch CPU adapter
 
-TensorBudget supports a fixed two-layer tanh classifier through the optional PyTorch backend. It uses real PyTorch tensors, autograd, cross-entropy and SGD rather than substituting NumPy computation. CUDA, MPS, arbitrary module loading, transformer training, mixed precision and distributed execution are not implemented.
+TensorBudget supports a fixed two-layer tanh classifier through the optional PyTorch backend. It uses real PyTorch tensors, autograd, cross-entropy and SGD rather than substituting NumPy computation. Explicit NVIDIA CUDA training is experimental; MPS, arbitrary module loading, transformer training, mixed precision and distributed execution are not implemented.
 
 Install a CPU build of PyTorch for your platform, then install the optional dependencies. Linux CPU example:
 
@@ -12,7 +12,7 @@ tensorbudget probe --plan plan.json --out verified.json
 tensorbudget run --plan verified.json --out report.json --artifact weights.npz
 ```
 
-The core planning package does not import torch. The workload specifies `model.kind: torch_mlp`, `model.device: cpu`, input dimensions, hidden dimensions and class count. The model accepts FP32 and FP64. A CUDA request is rejected rather than silently executed on CPU. Runtime identity captures installed torch and NumPy versions and Python runtime; installation or version changes require replanning.
+The core planning package does not import torch. The workload specifies `model.kind: torch_mlp`, `model.device: cpu`, input dimensions, hidden dimensions and class count. The model accepts FP32 and FP64. CUDA requires an explicit physical GPU index, a separate VRAM budget and successful device admission; it never silently falls back to CPU. See [accelerators](accelerators.md). Runtime identity captures installed torch and NumPy versions and Python runtime; installation or version changes require replanning.
 
 The adapter accepts the same deterministic synthetic datasets and local numeric NPZ datasets as the NumPy implementation. The exported NPZ parameters use the existing w1, b1, w2 and b2 layout, allowing compatible inference using either backend. No pickle-based model loading is used.
 

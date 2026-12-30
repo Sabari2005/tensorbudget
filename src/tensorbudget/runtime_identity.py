@@ -16,3 +16,7 @@ def torch_runtime_identity():
 
 def numpy_runtime_identity():
     return {"backend":"numpy_cpu","numpy":_version("numpy"),"python":platform.python_version(),"implementation":sys.implementation.name}
+
+
+def mlx_runtime_identity(device="cpu"):
+    return {"backend":"mlx_metal" if device=="metal" else "mlx_cpu","mlx":_version("mlx"),"numpy":_version("numpy"),"python":platform.python_version(),"implementation":sys.implementation.name}

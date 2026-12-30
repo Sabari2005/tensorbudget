@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tensorbudget"
-version = "0.2.0.dev4"
+version = "0.2.0.dev5"
 description = "Evidence-backed resource planning for machine learning workloads"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -23,6 +23,7 @@ dependencies = []
 cpu = ["numpy>=1.24", "psutil>=5.9"]
 yaml = ["PyYAML>=6"]
 torch = ["torch>=2.4", "numpy>=1.24", "psutil>=5.9"]
+mlx = ["mlx>=0.32; platform_system == 'Darwin' and platform_machine == 'arm64' and python_version >= '3.11'", "mlx[cpu]>=0.32; platform_system == 'Linux' and python_version >= '3.11'", "numpy>=1.24", "psutil>=5.9"]
 dev = ["numpy>=1.24", "PyYAML>=6", "psutil>=5.9"]
 
 [project.scripts]

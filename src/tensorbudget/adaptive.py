@@ -24,7 +24,7 @@ def adaptive_run(plan, *, checkpoint, artifact=None, resume=None, checkpoint_eve
         raise BudgetError("adaptive training requires a persistent checkpoint destination")
     fresh = _fresh(plan)
     work = fresh["workload"]
-    if work["model"]["kind"] not in MLP_KINDS or work["task"]["mode"] != "train":
+    if work["model"]["kind"] not in MLP_KINDS or work["model"].get("device","cpu")!="cpu" or work["task"]["mode"] != "train":
         raise BudgetError("adaptive recovery supports verified CPU MLP training only")
     if plan["status"] != "PROBE_PASSED":
         raise BudgetError("adaptive execution requires a probe-passed plan")

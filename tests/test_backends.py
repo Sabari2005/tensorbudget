@@ -8,10 +8,10 @@ from tensorbudget.common import BudgetError
 class BackendTests(unittest.TestCase):
     def test_registered_capabilities(self):
         specs={b["name"]:b for b in describe_backends()["backends"]}
-        self.assertEqual(set(specs),{"numpy_cpu","torch_cpu","llama_bench_cpu","decoder_estimator"})
+        self.assertEqual(set(specs),{"numpy_cpu","torch_cpu","mlx_native","llama_bench_cpu","decoder_estimator"})
         self.assertTrue(specs["torch_cpu"]["checkpoint"])
         self.assertEqual(specs["decoder_estimator"]["execution"],"estimate_only")
-        self.assertIn("cuda",describe_backends()["unsupported_devices"])
+        self.assertIn("cuda",describe_backends()["experimental_devices"])
 
     def test_unknown_backend(self):
         with self.assertRaises(BudgetError):
