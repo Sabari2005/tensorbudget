@@ -40,21 +40,25 @@ The generic decoder estimate is intentionally marked uncertain. For local GGUF m
 | Capability | Support |
 |---|---|
 | Host RAM and CPU discovery | Implemented; Linux cgroup v2 limits when visible |
-| NVIDIA GPU inventory | Optional nvidia-smi detection; no execution |
+| NVIDIA GPU inventory | Optional nvidia-smi detection with physical GPU UUIDs |
 | Dense decoder memory/KV estimation | Analytical, unvalidated on real decoder runtimes |
 | Safetensors and GGUF metadata | Header-only inspection; no weight deserialization |
 | GGUF CPU inference | Resource estimation and bounded combined prompt/generation probe with llama-bench |
 | NumPy MLP inference and training | CPU, FP32/FP64, synthetic or local NPZ datasets |
-| PyTorch MLP inference and training | Optional CPU backend, autograd, SGD, phase-level RSS/timing measurements |
+| PyTorch MLP inference and training | Native CPU, FP32/FP64, autograd, SGD, momentum SGD, AdamW and phase-level telemetry |
 | Gradient accumulation | Preserves logical effective batch for supported MLP |
 | Planning | Strict resource constraints, deterministic candidate ordering, per-dtype Pareto annotations |
 | Empirical calibration | Versioned CPU run evidence, held-out shape validation, conservative admission guard |
-| Transactional checkpoints | Resume supported CPU SGD training with exact RNG and logical step state |
-| GGUF GPU placement | Analytical single-GPU trailing-block enumeration; not verified execution |
+| Transactional checkpoints | Numeric model/optimizer state, RNG and logical update count for supported backends |
+| Portable checkpoint migration | Explicit same-precision NumPy/PyTorch/MLX CPU migration |
+| GGUF GPU placement | Single-device and heterogeneous multi-device analytical placement; experimental single-device runtime telemetry |
 | Verification | Bounded worker, empirical RSS observation, timeout |
 | Execution | Requires probe-passed plan and rechecks resource/input fingerprints |
 | Training artifact | Local NPZ model weight export |
-| GPU training / general LLM serving | Planned, not implemented |
+| MLX MLP inference and training | Native FP32 CPU; explicit Metal path experimental |
+| NVIDIA CUDA training and inference | Explicit PyTorch device admission and memory telemetry; hardware validation pending |
+| Distributed training | Local Linux Gloo ranks, aggregate memory checks, portable checkpoints |
+| General LLM serving and multi-GPU execution | Not implemented |
 
 ## Interfaces
 
