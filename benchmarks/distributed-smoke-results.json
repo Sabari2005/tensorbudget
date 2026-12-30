@@ -1,5 +1,5 @@
 {
-  "aggregate_peak_rss_bytes": 598306816,
+  "aggregate_peak_rss_bytes": 599441408,
   "checkpoint_step": 5,
   "continued_steps": 7,
   "distributed_max_absolute_parameter_difference": 1.1102230246251565e-16,
@@ -8,18 +8,19 @@
     "loss": 0.8917959661380244,
     "samples": 64
   },
-  "limitations": "Small CPU FP64 MLP on two local Gloo ranks; no GPU or multi-host evaluation.",
+  "limitations": "Small CPU FP64 MLP on local Gloo ranks; no GPU or multi-host evaluation.",
   "rank_digests_agree": true,
   "rank_peak_rss_bytes": [
-    298041344,
-    298307584
+    299094016,
+    298733568
   ],
-  "sampled_aggregate_peak_rss_bytes": 598306816,
+  "sampled_aggregate_peak_rss_bytes": 599441408,
   "single_resume_max_absolute_parameter_difference": 1.1102230246251565e-16,
   "single_validation": {
     "accuracy": 0.71875,
     "loss": 0.8917959661380244,
     "samples": 64
   },
+  "training_state_digests_agree": true,
   "world_size": 2
 }

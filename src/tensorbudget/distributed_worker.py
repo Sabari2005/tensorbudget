@@ -1,4 +1,5 @@
 import hashlib
+import json
 import sys
 from datetime import timedelta
 from pathlib import Path
@@ -64,8 +65,15 @@ def execute(request,rank,root):
         h=hashlib.sha256()
         for a in arrays:
             h.update(a.tobytes())
+        state_hash=hashlib.sha256()
+        for name,array in sorted(torch_state(optimizer,params,settings).items()):
+            state_hash.update(name.encode())
+            state_hash.update(array.tobytes())
+        state_hash.update(json.dumps(rng.bit_generator.state,sort_keys=True,separators=(",",":")).encode())
+        state_hash.update(str(updates).encode())
         result={"status":"PASSED","rank":rank,"committed_updates":updates,"session_updates":updates-resumed,
-                "training_samples_processed":updates*active,"parameter_digest":h.hexdigest(),"peak_rss_bytes":_peak_rss()}
+                "training_samples_processed":updates*active,"parameter_digest":h.hexdigest(),
+                "training_state_digest":state_hash.hexdigest(),"peak_rss_bytes":_peak_rss()}
         if rank==0:
             result.update(validation_before=initial,validation_after=_evaluate(torch,vx,vy,params,micro))
             if not request["probe"]:

@@ -116,7 +116,7 @@ def _group(plan,candidate,probe,seconds,inputs,resume=None,resume_digest=None,ch
                 decision="UNVERIFIED"
             elif aggregate>plan["limit_bytes"]:
                 decision="BUDGET_EXCEEDED"
-            elif len({r["parameter_digest"] for r in results})!=1 or len({r["committed_updates"] for r in results})!=1:
+            elif len({r["parameter_digest"] for r in results})!=1 or len({r["training_state_digest"] for r in results})!=1 or len({r["committed_updates"] for r in results})!=1:
                 decision="RANK_DIVERGENCE"
             elif not probe and results[0]["committed_updates"]!=plan["workload"]["task"]["steps"]:
                 decision="INCOMPLETE"
@@ -133,6 +133,7 @@ def _group(plan,candidate,probe,seconds,inputs,resume=None,resume_digest=None,ch
         if decision=="PASSED":
             result.update(committed_updates=results[0]["committed_updates"],session_updates=results[0]["session_updates"],
                           training_samples_processed=results[0]["training_samples_processed"],parameter_digest=results[0]["parameter_digest"],
+                          training_state_digest=results[0]["training_state_digest"],
                           validation_before=results[0]["validation_before"],validation_after=results[0]["validation_after"])
             if artifact and not probe:
                 destination=Path(artifact)

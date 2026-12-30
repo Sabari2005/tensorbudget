@@ -8,7 +8,7 @@ tensorbudget distributed-probe --plan ranks.json --out ranks-verified.json
 tensorbudget distributed-run --plan ranks-verified.json --artifact weights.npz --checkpoint state.npz --out ranks-report.json
 ```
 
-The global effective batch must be divisible by world size times per-rank microbatch. Planning checks effective CPU count, multiplies each rank's memory estimate and adds a controller allowance of 64 MiB. The controller samples aggregate rank RSS, then conservatively checks the sum of each rank's individual peak RSS. A candidate is not admitted merely because its estimate fits. The controller terminates all children on a detected budget breach, rank failure or timeout. Reports include rank digests, per-rank peak RSS, aggregate peak RSS, logical updates and validation metrics.
+The global effective batch must be divisible by world size times per-rank microbatch. Planning checks effective CPU count, multiplies each rank's memory estimate and adds a controller allowance of 64 MiB. The controller samples aggregate rank RSS, then conservatively checks the sum of each rank's individual peak RSS. A candidate is not admitted merely because its estimate fits. The controller terminates all children on a detected budget breach, rank failure or timeout. Reports include rank parameter and optimizer/RNG state digests, per-rank peak RSS, aggregate peak RSS, logical updates and validation metrics.
 
 To resume, increase the target step count in the workload, then pass the same checkpoint to the new probe and run. Exact bitwise equivalence to a single process is not guaranteed across different gradient reduction orders; FP64 equivalence is tested with a numerical tolerance.
 

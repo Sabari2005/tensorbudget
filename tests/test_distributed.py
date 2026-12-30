@@ -78,6 +78,7 @@ class DistributedRuntimeTests(unittest.TestCase):
             self.assertEqual(resumed["status"],"RUN_COMPLETED",resumed)
             self.assertEqual(resumed["result"]["session_updates"],4)
             self.assertEqual(len({r["parameter_digest"] for r in resumed["result"]["ranks"]}),1)
+            self.assertEqual(len({r["training_state_digest"] for r in resumed["result"]["ranks"]}),1)
             self.assertEqual(run(verified(w),reference)["status"],"RUN_COMPLETED")
             with np.load(actual) as a,np.load(reference) as b:
                 for key in a.files:
