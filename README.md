@@ -94,7 +94,7 @@ tensorbudget probe --plan artifacts/torch-plan.json --out artifacts/torch-verifi
 tensorbudget run --plan artifacts/torch-verified.json --out artifacts/torch-report.json --artifact artifacts/torch-model.npz
 ```
 
-The worker records phase-aware memory samples and timings for the actual autograd training path. It does not automatically switch devices or claim CUDA support. See [the PyTorch guide](docs/pytorch.md).
+The worker records phase-aware memory samples and timings for the actual autograd training path. It does not automatically switch devices; explicit CUDA training is experimental. See [the PyTorch guide](docs/pytorch.md).
 
 ## Native acceleration and portability
 
