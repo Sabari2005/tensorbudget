@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "model": {
+    "kind": "torch_mlp",
+    "device": "cpu",
+    "input_dim": 16,
+    "hidden_dim": 32,
+    "classes": 4
+  },
+  "task": {
+    "mode": "train",
+    "effective_batch": 16,
+    "steps": 60,
+    "learning_rate": 0.15,
+    "seed": 42,
+    "optimizer": {
+      "kind": "adamw"
+    }
+  },
+  "dataset": {
+    "samples": 256,
+    "validation_samples": 128
+  },
+  "permitted": {
+    "dtypes": [
+      "fp32"
+    ],
+    "micro_batches": [
+      1,
+      2,
+      4,
+      8
+    ]
+  },
+  "budget": {
+    "host_gib": 3,
+    "headroom_gib": 0.125,
+    "probe_seconds": 60,
+    "run_seconds": 120
+  }
+}

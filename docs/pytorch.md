@@ -1,6 +1,6 @@
 # PyTorch CPU adapter
 
-TensorBudget supports a fixed two-layer tanh classifier through the optional PyTorch backend. It uses real PyTorch tensors, autograd, cross-entropy and SGD rather than substituting NumPy computation. Explicit NVIDIA CUDA training is experimental; MPS, arbitrary module loading, transformer training, mixed precision and distributed execution are not implemented.
+TensorBudget supports a fixed two-layer tanh classifier through the optional PyTorch backend. It uses real PyTorch tensors, autograd, cross-entropy and SGD rather than substituting NumPy computation. Explicit NVIDIA CUDA training is experimental; MPS, arbitrary module loading, transformer training, mixed precision and GPU/cross-host distributed execution are not implemented. Local Linux CPU distributed execution is described in [distributed training](distributed.md).
 
 Install a CPU build of PyTorch for your platform, then install the optional dependencies. Linux CPU example:
 

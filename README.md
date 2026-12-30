@@ -63,6 +63,7 @@ The generic decoder estimate is intentionally marked uncertain. For local GGUF m
 | `adapter-plan / adapter-probe / adapter-run` | Explicit trusted Python adapter workflow |
 | `doctor` | Inventory CPU and memory, including effective visible limits |
 | `backends` | Discover built-in backend capabilities and optional dependencies |
+| `distributed-plan/probe/run` | Local Linux Gloo training with aggregate rank memory admission |
 | `checkpoint-migrate` | Explicit numeric CPU-runtime checkpoint migration |
 | `checkpoint-info PATH` | Inspect last committed checkpoint step and metadata |
 | `calibrate --evidence PLAN REPORT --out FILE` | Fit a versioned calibration snapshot from completed runs |
@@ -154,15 +155,17 @@ python -m unittest discover -s tests -v
 
 The core tests validate schemas, memory formulas, budget constraints, metadata parsing and plan integrity. Execution tests validate training, inference, gradient accumulation, local datasets, changed inputs, worker timeouts and observed memory enforcement.
 
+Local Linux PyTorch CPU [distributed training](docs/distributed.md) supports two to eight Gloo ranks with measured aggregate memory admission, synchronized gradient updates, and portable rank-0 checkpoints.
+
 ## Limitations
 
-TensorBudget's current estimator is conservative and heuristic; its intervals are not calibrated probabilities. The process RSS monitor is sampled, not a hard OS-level memory limiter; an allocation can exceed a budget between samples. A short probe cannot guarantee that a complete run succeeds. Plans are integrity-checked with SHA-256, not cryptographically authenticated. Native CUDA and Metal execution paths are experimental and require hardware validation. Multi-GPU execution, distributed training, generalized decoder serving and calibrated decoder memory predictions remain future work. CPU calibration and checkpoint recovery are limited to the supported MLP backends. External adapters have host-only single-process RSS monitoring and self-reported metrics; they are not a sandbox and must implement their own checkpoint semantics. The GGUF probe is a short CPU benchmark, not a production inference guarantee.
+TensorBudget's current estimator is conservative and heuristic; its intervals are not calibrated probabilities. The process RSS monitor is sampled, not a hard OS-level memory limiter; an allocation can exceed a budget between samples. A short probe cannot guarantee that a complete run succeeds. Plans are integrity-checked with SHA-256, not cryptographically authenticated. Native CUDA and Metal execution paths are experimental and require hardware validation. Multi-GPU execution, cross-host distributed training, generalized decoder serving and calibrated decoder memory predictions remain future work. CPU calibration and checkpoint recovery are limited to the supported MLP backends. External adapters have host-only single-process RSS monitoring and self-reported metrics; they are not a sandbox and must implement their own checkpoint semantics. The GGUF probe is a short CPU benchmark, not a production inference guarantee.
 
 ## Roadmap
 
 - v0.2: GGUF CPU planning and llama.cpp probing (development); PyTorch CPU integration and phase-aware profiling (development); empirical CPU calibration, transactional CPU checkpoints and analytical GPU-offload planning (development); experimental CUDA execution and native MLX CPU (development).
 - v0.3: stateful optimizer checkpoints and stronger training-equivalence validation (development); portable CPU checkpoint migration (development); more model families and accelerator verification (planned).
-- v0.4: external Python adapter SDK (development); MLX CPU integration (development); Apple Metal validation and additional platform support (planned).
+- v0.4: external Python adapter SDK (development); MLX CPU integration and local Gloo training (development); Apple Metal validation and additional platform support (planned).
 - v0.5+: multi-device GGUF placement (development); distributed/multi-GPU execution and benchmark expansion (planned).
 
 ## License
