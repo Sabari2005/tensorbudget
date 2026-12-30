@@ -55,7 +55,10 @@ jobs:
       - run: python -c "import mlx.core as mx; assert mx.is_available(mx.cpu); print(mx.__version__)"
       - run: python -m unittest discover -s tests -v
       - run: python benchmarks/migration-smoke.py --backend mlx_mlp --out migration-mlx-results.json
+      - run: python benchmarks/calibration-smoke.py --backend mlx_mlp --out calibration-mlx-results.json
       - uses: actions/upload-artifact@v4
         with:
           name: mlx-cpu-runtime-evidence
-          path: migration-mlx-results.json
+          path: |
+            migration-mlx-results.json
+            calibration-mlx-results.json

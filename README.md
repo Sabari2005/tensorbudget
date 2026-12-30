@@ -48,7 +48,7 @@ The generic decoder estimate is intentionally marked uncertain. For local GGUF m
 | PyTorch MLP inference and training | Native CPU, FP32/FP64, autograd, SGD, momentum SGD, AdamW and phase-level telemetry |
 | Gradient accumulation | Preserves logical effective batch for supported MLP |
 | Planning | Strict resource constraints, deterministic candidate ordering, per-dtype Pareto annotations |
-| Empirical calibration | Versioned CPU run evidence, held-out shape validation, conservative admission guard |
+| Empirical calibration | Versioned CPU run evidence, held-out shape validation, separate MLX host/allocator admission guards |
 | Transactional checkpoints | Numeric model/optimizer state, RNG and logical update count for supported backends |
 | Portable checkpoint migration | Explicit same-precision NumPy/PyTorch/MLX CPU migration |
 | GGUF GPU placement | Single-device and heterogeneous multi-device analytical placement; experimental single-device runtime telemetry |

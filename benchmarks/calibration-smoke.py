@@ -12,9 +12,9 @@ from tensorbudget.execution import probe, run
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--out",required=True)
-    parser.add_argument("--backend",choices=("numpy_mlp","torch_mlp","both"),default="both")
+    parser.add_argument("--backend",choices=("numpy_mlp","torch_mlp","mlx_mlp","both","all"),default="both")
     args=parser.parse_args()
-    kinds=("numpy_mlp","torch_mlp") if args.backend=="both" else (args.backend,)
+    kinds=("numpy_mlp","torch_mlp","mlx_mlp") if args.backend=="all" else ("numpy_mlp","torch_mlp") if args.backend=="both" else (args.backend,)
     base=Workload.from_file(Path(__file__).resolve().parents[1]/"examples"/"torch-train.json").data
     records=[]
     for kind in kinds:
@@ -23,6 +23,8 @@ def main():
             work["model"].update(kind=kind,hidden_dim=h)
             if kind=="numpy_mlp":
                 work["model"].pop("device",None)
+            if kind=="mlx_mlp":
+                work["budget"]["mlx_gib"]=.5
             work["dataset"]["samples"]=n
             work["task"]["steps"]=6
             work["permitted"]={"dtypes":["fp32"],"micro_batches":[8]}

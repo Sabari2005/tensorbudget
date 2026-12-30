@@ -25,3 +25,15 @@ python benchmarks/calibration-smoke.py --backend both --out calibration-smoke-re
 ```
 
 The committed [VPS evidence](../benchmarks/calibration-smoke-results.json) contains six full-run configurations for each CPU backend: four fitted, two held out. It uses real CPU execution, not simulated peak values. The snapshot includes the actual measured and analytical bytes and derived metrics; no model weights or local input paths are included.
+
+## MLX CPU allocator calibration
+
+Actual MLX CPU run reports record both peak process RSS and native MLX allocator high-water memory. A calibration snapshot stores both observed and analytical values for MLX FP32 CPU workloads. Host RSS and allocator ratios are fitted and held out independently, selecting the worst repeated-shape ratio separately for each measurement. Each empirical guard must cover every held-out observation for that measurement. An allocator guard never lowers the original analytical allowance check; it can only tighten it. Both telemetry requirements still apply to every fresh probe and full run.
+
+```bash
+python benchmarks/calibration-smoke.py --backend mlx_mlp --out calibration-mlx-results.json
+tensorbudget plan --workload examples/mlx-calibrated-train.json --calibration calibration-mlx-results.json --out mlx-calibrated.json
+python benchmarks/mlx-calibration-apply.py --calibration calibration-mlx-results.json --out calibration-mlx-application-results.json
+```
+
+Calibration remains bounded to matching hardware, runtime, optimizer, precision, mode and fitted shape range. The allocator metric is not additive to process RSS. This is not Metal/CUDA calibration or a physical-memory guarantee. Legacy NumPy/PyTorch CPU snapshots retain their original schema and derived groups.
